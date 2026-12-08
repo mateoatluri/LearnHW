@@ -1,0 +1,207 @@
+<div id="pf-directions">
+  <style>
+    #pf-directions { --pf-red:#DA0016; --pf-gold:#EDA300; --pf-blue:#539ADC; --pf-orange:#FA7300; --pf-ink:#000; --pf-muted:#4D4D4D; --pf-line:#dcded6; --pf-paper:#fff; --pf-wash:#f6f5f0; color:var(--pf-ink); font-family:'Source Sans 3','Source Sans Pro',Arial,sans-serif; }
+    #pf-directions * { box-sizing:border-box; }
+    #pf-directions [hidden] { display:none !important; }
+    #pf-directions .pf-window { background:var(--pf-wash); min-height:930px; border:1px solid var(--pf-line); }
+    #pf-directions .pf-nav { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 24px; background:var(--pf-paper); border-top:5px solid var(--pf-red); border-bottom:1px solid var(--pf-line); }
+    #pf-directions .pf-wordmark { font-weight:900; letter-spacing:-.6px; font-size:22px; }
+    #pf-directions .pf-navsmall { font-size:12px; color:var(--pf-muted); }
+    #pf-directions .pf-page { padding:25px; }
+    #pf-directions .pf-crumb { font-size:12px; color:var(--pf-muted); margin-bottom:17px; }
+    #pf-directions h1 { font-size:32px; line-height:1.08; font-weight:900; margin:5px 0 10px; letter-spacing:-.9px; }
+    #pf-directions h2 { font-size:17px; font-weight:700; line-height:1.2; margin:0 0 14px; }
+    #pf-directions h3 { font-size:14px; font-weight:700; margin:0 0 9px; }
+    #pf-directions p { font-size:14px; line-height:1.5; margin:0; }
+    #pf-directions .pf-eyebrow { font-size:11px; font-weight:700; color:var(--pf-red); letter-spacing:1.5px; text-transform:uppercase; }
+    #pf-directions .pf-intro { color:var(--pf-muted); max-width:640px; margin-bottom:20px; }
+    #pf-directions .pf-headrow { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; margin-bottom:20px; }
+    #pf-directions .pf-tabs { display:flex; flex-wrap:wrap; border:1px solid var(--pf-line); width:fit-content; background:var(--pf-paper); }
+    #pf-directions button, #pf-directions select { font:inherit; font-size:13px; }
+    #pf-directions button { min-height:38px; padding:8px 13px; background:var(--pf-paper); color:var(--pf-ink); border:1px solid var(--pf-line); cursor:pointer; font-weight:600; }
+    #pf-directions button:hover { border-color:var(--pf-ink); }
+    #pf-directions button:focus-visible, #pf-directions input:focus-visible, #pf-directions select:focus-visible { outline:3px solid var(--pf-gold); outline-offset:2px; }
+    #pf-directions button:disabled { opacity:.45; cursor:default; }
+    #pf-directions .pf-tabs button { border:0; }
+    #pf-directions .pf-tabs button[aria-pressed="true"] { background:var(--pf-ink); color:white; }
+    #pf-directions .pf-primary { background:var(--pf-red); border-color:var(--pf-red); color:white; }
+    #pf-directions .pf-outline { border-color:var(--pf-red); color:var(--pf-red); }
+    #pf-directions .pf-plain { background:transparent; border:0; padding:4px 0; min-height:28px; text-decoration:underline; text-underline-offset:3px; }
+    #pf-directions .pf-panel { background:var(--pf-paper); border:1px solid var(--pf-line); padding:17px; min-width:0; }
+    #pf-directions .pf-three { display:grid; grid-template-columns:220px minmax(0,1fr) 205px; gap:14px; }
+    #pf-directions .pf-two { display:grid; grid-template-columns:minmax(0,1fr) 245px; gap:16px; }
+    #pf-directions .pf-stack { display:flex; flex-direction:column; gap:16px; min-width:0; }
+    #pf-directions .pf-label { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:12px; font-weight:600; margin:17px 0 8px; }
+    #pf-directions .pf-label:first-child { margin-top:0; }
+    #pf-directions .pf-note { font-size:12px; color:var(--pf-muted); line-height:1.5; }
+    #pf-directions .pf-small { font-size:12px; }
+    #pf-directions .pf-select { display:block; min-height:42px; width:100%; border:1px solid var(--pf-line); padding:8px; background:white; color:var(--pf-ink); }
+    #pf-directions input[type="range"] { width:100%; accent-color:var(--pf-red); }
+    #pf-directions input[type="checkbox"] { accent-color:var(--pf-red); }
+    #pf-directions .pf-check { display:flex; align-items:center; gap:8px; font-size:13px; margin:13px 0; }
+    #pf-directions .pf-divider { border:0; border-top:1px solid var(--pf-line); margin:18px 0; }
+    #pf-directions .pf-stage { padding:0; position:relative; overflow:hidden; background:#f7fbfe; border:1px solid var(--pf-line); }
+    #pf-directions .pf-stagebar { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:13px 15px; background:var(--pf-paper); border-bottom:1px solid var(--pf-line); flex-wrap:wrap; }
+    #pf-directions .pf-status { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--pf-muted); }
+    #pf-directions .pf-dot { width:6px; height:6px; border-radius:50%; background:var(--pf-gold); }
+    #pf-directions .pf-canvas { width:100%; height:310px; display:block; }
+    #pf-directions .pf-stagefoot { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 15px; font-size:11px; color:var(--pf-muted); }
+    #pf-directions .pf-legend { display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:12px; }
+    #pf-directions .pf-legend span { display:inline-flex; gap:5px; align-items:center; }
+    #pf-directions .pf-swatch { width:11px; height:11px; border-radius:50%; background:var(--pf-blue); }
+    #pf-directions .pf-swatch.np { background:var(--pf-orange); }
+    #pf-directions .pf-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px; }
+    #pf-directions .pf-toolbar .pf-time { margin-left:auto; font-size:12px; color:var(--pf-muted); }
+    #pf-directions .pf-timeline { display:flex; gap:8px; align-items:center; margin:8px 0 0; font-size:11px; color:var(--pf-muted); }
+    #pf-directions .pf-energy { margin-top:18px; }
+    #pf-directions .pf-energyhead { display:flex; justify-content:space-between; gap:10px; align-items:baseline; font-size:12px; margin-bottom:8px; }
+    #pf-directions .pf-value { font-size:21px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--pf-ink); }
+    #pf-directions .pf-track { height:9px; background:#eeeae0; }
+    #pf-directions .pf-fill { width:56%; height:100%; background:var(--pf-gold); transition:width .25s; }
+    #pf-directions .pf-energyends { display:flex; justify-content:space-between; font-size:11px; color:var(--pf-muted); margin-top:6px; }
+    #pf-directions .pf-history { width:100%; height:64px; display:block; margin-top:10px; }
+    #pf-directions .pf-callout { border-left:3px solid var(--pf-gold); padding:12px 14px; background:#fcf8eb; }
+    #pf-directions .pf-residuehead { display:flex; align-items:center; gap:10px; margin:10px 0; }
+    #pf-directions .pf-bead { display:grid; place-items:center; background:var(--pf-blue); color:black; border:1px solid #376d9c; border-radius:50%; width:42px; height:42px; font-size:12px; font-weight:700; }
+    #pf-directions .pf-molecule { width:100%; height:150px; display:block; background:#fafaf7; }
+    #pf-directions .pf-chemkey { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; font-size:11px; }
+    #pf-directions .pf-chemkey span { background:#eee; padding:3px 6px; }
+    #pf-directions .pf-seq { display:flex; gap:4px; flex-wrap:wrap; margin:12px 0; }
+    #pf-directions .pf-seq button { padding:5px; min-height:30px; min-width:32px; background:#e8f1f9; border-color:#b7d3ed; font-size:11px; }
+    #pf-directions .pf-seq button.pf-nonpolar { background:#fff0e3; border-color:#f5c59e; }
+    #pf-directions .pf-seq button.pf-picked { outline:2px solid var(--pf-gold); }
+    #pf-directions .pf-bottom { margin-top:17px; }
+    #pf-directions .pf-lessonrow { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    #pf-directions .pf-number { display:grid; place-items:center; width:28px; height:28px; background:var(--pf-ink); color:white; flex-shrink:0; font-weight:700; }
+    #pf-directions .pf-steps { display:flex; gap:25px; margin:8px 0 22px; flex-wrap:wrap; }
+    #pf-directions .pf-step { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--pf-muted); }
+    #pf-directions .pf-step.active { color:var(--pf-red); font-weight:700; }
+    #pf-directions .pf-step.active .pf-number { background:var(--pf-red); }
+    #pf-directions .pf-choice { width:100%; text-align:left; margin-top:8px; font-weight:400; }
+    #pf-directions .pf-choice[aria-pressed="true"] { border-color:var(--pf-red); background:#fff4f3; }
+    #pf-directions .pf-workbench { display:grid; grid-template-columns:245px minmax(0,1fr); gap:16px; }
+    #pf-directions .pf-wideview .pf-canvas { height:350px; }
+    #pf-directions .pf-horizontal { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:22px; }
+    #pf-directions .pf-horizontal .pf-energy { margin-top:0; }
+    #pf-directions .pf-annotation { position:absolute; bottom:48px; right:14px; background:white; padding:10px 12px; border-left:3px solid var(--pf-gold); max-width:170px; font-size:12px; }
+    #pf-directions .pf-drawer { display:grid; grid-template-columns:minmax(0,1fr) 240px; gap:20px; }
+    #pf-directions .pf-drawer .pf-molecule { height:180px; }
+    #pf-directions .pf-notice { padding:10px 0 0; font-size:11px; color:var(--pf-muted); }
+    #pf-directions .pf-inlinemodes { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    @media(max-width:850px) { #pf-directions .pf-three { grid-template-columns:190px minmax(0,1fr); } #pf-directions .pf-three>.pf-stack:last-child { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; } #pf-directions .pf-window { min-height:1130px; } }
+    @media(max-width:600px) { #pf-directions .pf-three,#pf-directions .pf-two,#pf-directions .pf-workbench,#pf-directions .pf-horizontal,#pf-directions .pf-drawer { grid-template-columns:1fr; } #pf-directions .pf-three>.pf-stack:last-child { display:flex; } #pf-directions .pf-page { padding:16px; } #pf-directions .pf-nav { padding:15px; } #pf-directions .pf-navsmall { display:none; } #pf-directions h1 { font-size:27px; } #pf-directions .pf-window { min-height:1920px; } #pf-directions .pf-canvas { height:280px; } #pf-directions .pf-horizontal { gap:18px; } }
+  </style>
+  <div class="viz-carousel" aria-label="Protein Folding Explorer layout directions">
+    <section data-variant="Classic HW" aria-label="Classic HW three-column widget"><div class="pf-window" data-layout="classic"></div></section>
+    <section data-variant="Canvas first" aria-label="Canvas first spacious widget" hidden><div class="pf-window" data-layout="canvas"></div></section>
+    <section data-variant="Guided lesson" aria-label="Guided lesson teaching widget" hidden><div class="pf-window" data-layout="lesson"></div></section>
+    <section data-variant="Sequence lab" aria-label="Sequence editing lab widget" hidden><div class="pf-window" data-layout="lab"></div></section>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('pf-directions');
+      const seq = 'MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG';
+      const codes = {M:'Met',Q:'Gln',I:'Ile',F:'Phe',V:'Val',K:'Lys',T:'Thr',L:'Leu',G:'Gly',E:'Glu',P:'Pro',S:'Ser',D:'Asp',N:'Asn',A:'Ala',R:'Arg',H:'His',Y:'Tyr'};
+      const polar = a => 'QKTESTDNRYH'.includes(a);
+      const top = `<div class="pf-nav"><span class="pf-navsmall">← Chemistry</span><span class="pf-wordmark">Harvard-Westlake</span><span class="pf-navsmall">Class Resources</span></div>`;
+      const modes = () => `<div class="pf-tabs" aria-label="Exploration mode"><button data-mode="Teaching" aria-pressed="true">Teaching</button><button data-mode="Sandbox" aria-pressed="false">Sandbox</button></div>`;
+      const legend = `<div class="pf-legend"><span><i class="pf-swatch"></i>Polar</span><span><i class="pf-swatch np"></i>Nonpolar</span></div>`;
+      const solvent = () => `<label class="pf-label">Surrounding liquid</label><div class="pf-tabs"><button data-solvent="Water" aria-pressed="true">Water</button><button data-solvent="Nonpolar" aria-pressed="false">Nonpolar</button></div>`;
+      const labels = () => `<label class="pf-check"><input type="checkbox" data-labels checked> Three-letter codes</label>`;
+      const preset = () => `<label class="pf-label">Polypeptide</label><select class="pf-select" aria-label="Polypeptide preset"><option>Ubiquitin · 76 residues</option></select><p class="pf-note" style="margin-top:7px">Real sequence · aqueous reference</p>`;
+      const ratio = () => `<label class="pf-label">Polar : nonpolar <span data-ratio-text>53 : 47</span></label><input type="range" min="0" max="100" value="53" data-ratio aria-label="Polar amino acid percentage"><p class="pf-note">Changing composition creates a new straight chain.</p>`;
+      const toolbar = () => `<div class="pf-toolbar"><button class="pf-primary" data-play>Play</button><button data-rewind>↶ Rewind</button><button data-restart>Restart</button><span class="pf-time">Speed <select aria-label="Playback speed" data-speed><option value="1">1×</option><option value="0.5">0.5×</option><option value="2">2×</option></select></span></div><div class="pf-timeline"><span>Start</span><input type="range" data-timeline aria-label="Recorded playback position" min="0" max="100" value="42"><span data-time>42%</span></div>`;
+      const energy = () => `<div class="pf-energy"><div class="pf-energyhead"><span>Internal potential energy</span><span class="pf-value" data-energy>−24.8</span></div><div class="pf-track"><div class="pf-fill" data-fill></div></div><div class="pf-energyends"><span>Lower energy</span><span>Model units</span></div><svg class="pf-history" viewBox="0 0 400 64" preserveAspectRatio="none" role="img" aria-label="Illustrative model energy over time"><path d="M0 54H400" fill="none" stroke="#ddd"/><path d="M0 8 L20 13 37 11 58 27 77 23 100 31 127 30 147 42 166 37 191 44 216 43 241 49 265 44 290 51 320 49 350 53 400 51" fill="none" stroke="#DA0016" stroke-width="2"/></svg><div class="pf-energyends"><span>Start</span><span>Time →</span></div></div>`;
+      const stage = (annotation=false) => `<div class="pf-stage"><div class="pf-stagebar"><strong class="pf-small" data-stage-title>Ubiquitin · 76 residues</strong><span class="pf-status"><i class="pf-dot"></i><span data-status>Paused · midway</span></span></div><svg class="pf-canvas" role="img" aria-label="Illustrative two-dimensional amino acid chain; select a residue while paused"></svg><div class="pf-stagefoot"><span data-liquid>Water environment</span><span>2D teaching representation</span></div>${annotation?'<div class="pf-annotation">Select a residue while paused to explore its chemistry.</div>':''}</div>`;
+      const chemical = () => `<svg class="pf-molecule" viewBox="0 0 240 170" role="img" aria-label="Serine free amino acid: amino group, central alpha carbon, carboxyl group, and CH2OH side chain"><g fill="none" stroke="#4D4D4D" stroke-width="1.5"><path d="M69 82H100M125 82H157M111 68V48M111 97V122M181 72V47M187 72V47M193 86H207"/></g><g fill="#000" font-family="Arial,sans-serif" font-size="15"><text x="30" y="87">H₂N</text><text x="104" y="88">C</text><text x="171" y="88">C</text><text x="174" y="38">O</text><text x="209" y="91">OH</text><text x="105" y="41">H</text><text x="83" y="143" fill="#376d9c">CH₂OH</text></g><g fill="#4D4D4D" font-family="Arial,sans-serif" font-size="11"><text x="23" y="110">Amino</text><text x="147" y="110">Carboxyl</text><text x="86" y="163">R group</text></g></svg>`;
+      const inspect = () => `<div class="pf-panel" data-inspector><div style="display:flex;justify-content:space-between;align-items:center"><span class="pf-eyebrow">Amino acid inspector</span><button class="pf-plain" data-close aria-label="Close amino acid inspector">×</button></div><div class="pf-residuehead"><span class="pf-bead">Ser</span><div><h3 style="margin:0">Serine</h3><span class="pf-note">Residue 20 · polar</span></div></div>${chemical()}<div class="pf-chemkey"><span>Central carbon: Cα</span><span>R: CH₂OH</span></div><p class="pf-note">Free-amino-acid reference. In the chain, amino and carboxyl groups form peptide bonds.</p></div>`;
+      const seqstrip = (count=20) => `<div class="pf-seq" aria-label="Sequence positions 1 to ${count}">${seq.slice(0,count).split('').map((a,i)=>`<button data-residue="${i}" class="${polar(a)?'':'pf-nonpolar'}" aria-label="Inspect ${codes[a]} at position ${i+1}">${codes[a]}</button>`).join('')}</div><p class="pf-note">Positions 1–${count} of 76 · select a residue to inspect</p>`;
+      const title = (eyebrow='MOLECULAR & CELLULAR BIOLOGY') => `<div class="pf-crumb">Home / Chemistry / Protein Folding Explorer</div><div class="pf-eyebrow">${eyebrow}</div><h1>Protein Folding Explorer</h1><p class="pf-intro">A small change in sequence. A different folded outcome.</p>`;
+      const hint = `<div class="pf-callout"><h3>Same sequence, similar destination</h3><p class="pf-note">A supported teaching example can take different paths toward a similar reference shape.</p></div>`;
+      const footer = `<div class="pf-notice">DESIGN PREVIEW · Illustrative geometry and energy, not a physics simulation. Ubiquitin is a candidate example.</div>`;
+      const buildClassic = () => `${top}<div class="pf-page">${title()}<div class="pf-headrow">${modes()}${legend}</div><div class="pf-three"><aside class="pf-panel"><h2>Experiment controls</h2>${preset()}${solvent()}${ratio()}<button class="pf-outline" style="width:100%;margin-top:12px" data-edit>Edit sequence</button><hr class="pf-divider">${labels()}<p class="pf-note" data-lock>Restart to change the sequence.</p></aside><main class="pf-panel">${stage()}${toolbar()}${energy()}</main><aside class="pf-stack">${inspect()}${hint}</aside></div><div class="pf-panel pf-bottom"><div class="pf-lessonrow"><div><span class="pf-eyebrow">Try a small change</span><p>Restart, replace one residue, and compare what happens.</p></div><button class="pf-outline" data-challenge>Explore mutation</button></div></div>${footer}</div>`;
+      const buildCanvas = () => `${top}<div class="pf-page">${title('INTERACTIVE EXPLORATION')}<div class="pf-headrow">${modes()}<div class="pf-tabs"><button data-solvent="Water" aria-pressed="true">Water</button><button data-solvent="Nonpolar" aria-pressed="false">Nonpolar</button></div></div><div class="pf-wideview">${stage(true)}</div><div class="pf-panel" style="border-top:0">${toolbar()}<div class="pf-headrow" style="margin-top:12px;margin-bottom:0">${legend()}${labels()}</div></div><div class="pf-panel pf-bottom pf-horizontal"><div><h2>Build your experiment</h2>${preset()}<button class="pf-outline" style="margin-top:10px" data-edit>Edit sequence</button></div><div>${ratio()}<p class="pf-note" data-lock>Restart to change the sequence.</p></div>${energy()}</div><div class="pf-panel pf-bottom pf-drawer" data-inspector><div><div class="pf-headrow"><h2>Inspect a residue</h2><button class="pf-plain" data-close>Close ×</button></div><div class="pf-residuehead"><span class="pf-bead">Ser</span><div><h3>Serine · residue 20</h3><p class="pf-note">Polar side chain · R = CH₂OH</p></div></div><p class="pf-note">Amino group, carboxyl group, and central carbon are shared features. The side chain gives each amino acid its properties.</p><p class="pf-note" style="margin-top:10px">Free-amino-acid reference; peptide bonding changes the linked groups.</p></div>${chemical()}</div>${footer}</div>`;
+      const buildLesson = () => `${top}<div class="pf-page">${title('GUIDED INVESTIGATION')}<div class="pf-headrow">${modes()}<span class="pf-note">Investigation: one residue can matter</span></div><div class="pf-steps"><span class="pf-step"><span class="pf-number">1</span>Predict</span><span class="pf-step active"><span class="pf-number">2</span>Observe</span><span class="pf-step"><span class="pf-number">3</span>Change</span><span class="pf-step"><span class="pf-number">4</span>Explain</span></div><div class="pf-two"><main class="pf-panel">${stage()}${toolbar()}${energy()}<div class="pf-headrow" style="margin:15px 0 0">${legend()}${labels()}</div></main><aside class="pf-stack"><div class="pf-panel"><span class="pf-eyebrow">Your prediction</span><h2 style="margin-top:12px">Where will nonpolar side chains tend to go in water?</h2><button class="pf-choice" aria-pressed="true" data-choice>Toward the interior</button><button class="pf-choice" aria-pressed="false" data-choice>Toward the surface</button><p class="pf-note" style="margin-top:12px" data-answer>Test your prediction, then compare the chain.</p><hr class="pf-divider">${solvent()}<p class="pf-note" style="margin-top:10px">Switch the liquid at any point.</p></div>${inspect()}</aside></div><div class="pf-panel pf-bottom"><div class="pf-lessonrow"><div><span class="pf-eyebrow">Next experiment</span><p>Change one amino acid. Does every mutation change the fold?</p></div><button class="pf-primary" data-challenge>Try a mutation →</button></div></div>${footer}</div>`;
+      const buildLab = () => `${top}<div class="pf-page">${title('SEQUENCE & STRUCTURE LAB')}<div class="pf-headrow">${modes()}<span class="pf-note">Baseline: ubiquitin · 76 residues</span></div><div class="pf-workbench"><aside class="pf-stack"><div class="pf-panel"><h2>Primary structure</h2><div class="pf-inlinemodes"><span class="pf-note" data-lock>Paused run · editing locked</span><button class="pf-plain" data-edit>Edit</button></div>${seqstrip()}<div class="pf-toolbar"><button data-add disabled>+ Add</button><button data-remove disabled>− Remove</button></div><hr class="pf-divider">${ratio()}<p class="pf-note" style="margin-top:10px">Restart to replace or reorder residues. Dragging here changes sequence order.</p></div>${hint()}</aside><main class="pf-panel">${stage()}${toolbar()}${energy()}<div class="pf-headrow" style="margin:15px 0 0">${legend()}${labels()}</div>${solvent()}</main></div><div class="pf-panel pf-bottom pf-drawer" data-inspector><div><div class="pf-headrow"><h2>Serine · residue 20</h2><button class="pf-plain" data-close>Close ×</button></div><p>Compare the shared chemical groups with serine's actual R group.</p><div class="pf-chemkey"><span>Amino group</span><span>Carboxyl group</span><span>Central carbon</span><span>R group</span></div><p class="pf-note">Free-amino-acid reference. The chain contains peptide-linked residues.</p></div>${chemical()}</div>${footer}</div>`;
+      const builds = {classic:buildClassic,canvas:buildCanvas,lesson:buildLesson,lab:buildLab};
+      const saved = window.openai?.widgetState?.privateContent || {};
+      const windows = [];
+      const persist = () => {
+        if(window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{preview:'Four HW folding layout directions',layouts:['Classic HW','Canvas first','Guided lesson','Sequence lab']},privateContent:Object.fromEntries(windows.map(w=>[w.name,{t:w.state.t,labels:w.state.labels,solvent:w.state.solvent,mode:w.state.mode}]))}).catch(()=>{});
+      };
+      const NS='http://www.w3.org/2000/svg';
+      root.querySelectorAll('[data-layout]').forEach(win => {
+        const name=win.dataset.layout;
+        win.innerHTML=builds[name]();
+        const state={t:42,labels:true,solvent:'Water',mode:'Teaching',playing:false,speed:1,editable:false,...saved[name]};
+        const svg=win.querySelector('.pf-canvas');
+        const item={name,state,win}; windows.push(item);
+        function draw(){
+          const width=Math.max(260,svg.clientWidth||480), height=svg.clientHeight||310;
+          svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
+          svg.replaceChildren();
+          const n=seq.length, cols=Math.min(10,Math.max(6,Math.floor(width/37))), rows=Math.ceil(n/cols), gapX=Math.min(37,(width-50)/(cols-1)), gapY=28;
+          const startX=(width-gapX*(cols-1))/2, startY=(height-gapY*(rows-1))/2;
+          const positions=[];
+          for(let i=0;i<n;i++){
+            const row=Math.floor(i/cols), col=row%2?cols-1-i%cols:i%cols;
+            const tx=startX+col*gapX,ty=startY+row*gapY;
+            const bend=Math.sin(i*.6)*7*Math.min(1,state.t/50);
+            const a=Math.min(1,state.t/32);
+            positions.push([24+(width-48)*i/(n-1)*(1-a)+(tx-24)*a,height/2*(1-a)+ty*a+bend]);
+          }
+          const line=document.createElementNS(NS,'polyline');line.setAttribute('points',positions.map(p=>p.join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#b9bec4');line.setAttribute('stroke-width','2');svg.append(line);
+          positions.forEach(([x,y],i)=>{
+            const g=document.createElementNS(NS,'g');
+            const c=document.createElementNS(NS,'circle');
+            c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',state.t===0?Math.max(2,(width-48)/n*.45):10.5);
+            c.setAttribute('fill',polar(seq[i])?'#539ADC':'#FA7300');c.setAttribute('stroke',i===19?'#EDA300':'#4d4d4d');c.setAttribute('stroke-width',i===19?'3':'1');
+            const tip=document.createElementNS(NS,'title');tip.textContent=`${codes[seq[i]]} · residue ${i+1}`;c.append(tip);g.append(c);
+            if(state.labels&&state.t>0){const t=document.createElementNS(NS,'text');t.setAttribute('x',x);t.setAttribute('y',y+3);t.setAttribute('text-anchor','middle');t.setAttribute('font-family','Arial,sans-serif');t.setAttribute('font-size','8');t.setAttribute('fill','#000');t.textContent=codes[seq[i]];g.append(t);}
+            g.style.cursor='pointer';g.addEventListener('click',()=>{if(!state.playing)openInspector();});svg.append(g);
+          });
+        }
+        function render(){
+          win.querySelectorAll('[data-status]').forEach(e=>e.textContent=state.playing?'Playing':state.t===0?'Paused · ready':state.t>=100?'Paused · end':'Paused · midway');
+          win.querySelectorAll('[data-play]').forEach(e=>e.textContent=state.playing?'Pause':'Play');
+          win.querySelectorAll('[data-time]').forEach(e=>e.textContent=`${Math.round(state.t)}%`);
+          win.querySelectorAll('[data-timeline]').forEach(e=>e.value=state.t);
+          win.querySelectorAll('[data-liquid]').forEach(e=>e.textContent=`${state.solvent} environment`);
+          win.querySelectorAll('[data-labels]').forEach(e=>e.checked=state.labels);
+          win.querySelectorAll('[data-solvent]').forEach(e=>e.setAttribute('aria-pressed',String(e.dataset.solvent===state.solvent)));
+          win.querySelectorAll('[data-mode]').forEach(e=>e.setAttribute('aria-pressed',String(e.dataset.mode===state.mode)));
+          win.querySelectorAll('[data-lock]').forEach(e=>e.textContent=state.editable?'Ready · sequence editing enabled':'Restart to change the sequence.');
+          win.querySelectorAll('[data-ratio]').forEach(e=>e.disabled=!state.editable);
+          win.querySelectorAll('[data-add],[data-remove]').forEach(e=>e.disabled=!state.editable);
+          win.querySelectorAll('[data-energy]').forEach(e=>e.textContent=(8-state.t*.78).toFixed(1).replace('-','−'));
+          win.querySelectorAll('[data-fill]').forEach(e=>e.style.width=`${Math.max(10,85-state.t*.7)}%`);
+          win.querySelectorAll('.pf-stage').forEach(e=>e.style.background=state.solvent==='Water'?'#f7fbfe':'#f2f2e7');
+          draw();
+        }
+        function openInspector(){win.querySelectorAll('[data-inspector]').forEach(e=>e.hidden=false);}
+        win.querySelectorAll('[data-play]').forEach(e=>e.onclick=()=>{if(state.t>=100)state.t=0;state.playing=!state.playing;state.editable=false;render();persist();});
+        win.querySelectorAll('[data-restart]').forEach(e=>e.onclick=()=>{state.playing=false;state.t=0;state.editable=true;render();persist();});
+        win.querySelectorAll('[data-rewind]').forEach(e=>e.onclick=()=>{state.playing=false;state.t=Math.max(0,state.t-20);render();persist();});
+        win.querySelectorAll('[data-timeline]').forEach(e=>e.oninput=()=>{state.playing=false;state.t=Number(e.value);render();persist();});
+        win.querySelectorAll('[data-solvent]').forEach(e=>e.onclick=()=>{state.solvent=e.dataset.solvent;render();persist();});
+        win.querySelectorAll('[data-mode]').forEach(e=>e.onclick=()=>{state.mode=e.dataset.mode;render();persist();});
+        win.querySelectorAll('[data-labels]').forEach(e=>e.onchange=()=>{state.labels=e.checked;render();persist();});
+        win.querySelectorAll('[data-speed]').forEach(e=>e.onchange=()=>{state.speed=Number(e.value);});
+        win.querySelectorAll('[data-close]').forEach(e=>e.onclick=()=>{e.closest('[data-inspector]').hidden=true;});
+        win.querySelectorAll('[data-residue]').forEach(e=>e.onclick=()=>openInspector());
+        win.querySelectorAll('[data-choice]').forEach(e=>e.onclick=()=>{win.querySelectorAll('[data-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b===e)));win.querySelector('[data-answer]').textContent=e.textContent==='Toward the interior'?'Prediction saved: nonpolar side chains tend to be buried in water.':'Prediction saved. Watch how exposure changes in water.';persist();});
+        win.querySelectorAll('[data-edit],[data-challenge]').forEach(e=>e.onclick=()=>{state.playing=false;state.t=0;state.editable=true;state.mode='Sandbox';render();persist();});
+        win.querySelectorAll('[data-ratio]').forEach(e=>e.oninput=()=>{state.t=0;state.playing=false;state.mode='Sandbox';win.querySelector('[data-ratio-text]').textContent=`${e.value} : ${100-e.value}`;win.querySelectorAll('[data-stage-title]').forEach(t=>t.textContent='Sandbox variant · 76 residues');render();persist();});
+        win.addEventListener('keydown',e=>{if(e.key==='Escape')win.querySelectorAll('[data-inspector]').forEach(v=>v.hidden=true);});
+        const ro=new ResizeObserver(()=>{if(win.clientWidth)draw();});ro.observe(win);
+        const settings={codes:true,history:true};
+        if(globalThis.Tweak){const tweak=new Tweak({container:win,onChange:()=>{state.labels=settings.codes;win.querySelectorAll('.pf-history').forEach(e=>e.hidden=!settings.history);render();}});tweak.addToggle(settings,'codes',{label:'Show three-letter codes'});tweak.addToggle(settings,'history',{label:'Show energy history'});}
+        render();item.render=render;
+      });
+      let last=0;
+      function tick(now){if(now-last>140){windows.forEach(({state,win,render})=>{if(state.playing&&!win.closest('[data-variant]').hidden){state.t=Math.min(100,state.t+.55*state.speed);if(state.t>=100)state.playing=false;render();}});last=now;}requestAnimationFrame(tick);}
+      requestAnimationFrame(tick);
+      window.addEventListener('openai:set_globals',event=>{const next=event.detail?.globals?.widgetState?.privateContent;if(next)windows.forEach(w=>{if(next[w.name]){Object.assign(w.state,next[w.name],{playing:false});w.render();}});});
+    })();
+  </script>
+</div>

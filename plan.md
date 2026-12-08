@@ -19,7 +19,8 @@ Target audience: high school students concurrently studying molecular and cellul
 - Water and a nonpolar solvent environment, switchable while running or paused.
 - A live energy bar, numeric readout, and time history with intervention markers.
 - An independent toggle for three-letter labels such as Ala, Ser, and Lys.
-- Click or keyboard selection of a residue to inspect its real 2D chemical structure.
+- Click or keyboard selection opens a right inspection panel; closing expands the simulation smoothly into the freed space.
+- Dedicated full-workspace sequence editor with 20-residue pages, identity dropdown, selection-aware Add/Delete/Replace, and editor-only composition controls.
 - Guided experiments, predictions, explanations, and comparisons that teach rather than merely animate.
 - HW styling and existing application navigation, components, and responsive layout.
 
@@ -74,19 +75,28 @@ For the native reference lesson, evaluate an explicitly labeled structure-based 
 - Intro: “Build a chain, predict its fold, and test how the surrounding liquid changes its shape.”
 - Provisional implementation recommendation: keep the simulation client-side without accounts or a server. Backend/dependency constraints have not yet been answered.
 
-### Layout
+### Layout — approved Classic HW skeleton
 
-Provisional layout pending the remaining design answers: use `WidgetShell` with a 300 px control column, fluid visualization, and 280 px information column. Follow the shared three-column breakpoints: at 1100 px move information below the visualization; at 720 px stack the columns. Keep playback and energy visible near the visualization on small screens.
+Use the **Classic HW** mockup as the approved visual skeleton: fixed left controls and a fluid workspace to their right. The workspace has two mutually exclusive views, **Simulation** and **Sequence editor**. Reuse `WidgetShell` for the outer controls/workspace layout, with a scoped inner grid for the simulation and its optional right inspection panel; do not leave a permanently reserved information column.
 
-| Region | Content |
-| --- | --- |
-| Header | Title, short introduction, breadcrumb, concise model explanation |
-| Left controls | Presets, sequence/composition editor, solvent selection, speed, display toggles |
-| Center | Chain view, playback toolbar, sequence strip, energy bar and history |
-| Right information | Selected residue, metrics, legend, contextual explanation |
-| Below widget | Guided investigations, comparison results, model details, sources |
+| Region | Simulation view | Sequence editor view |
+| --- | --- | --- |
+| Header | Title, breadcrumb, short introduction, Teaching/Sandbox mode | Same header and modes |
+| Left controls | Preset, solvent, Edit sequence, label toggle, legend; no composition slider | Remains in place; Edit sequence indicates the active view |
+| Main workspace | Chain canvas, playback/rewind/restart, energy bar/history | Editor spans the complete workspace and replaces all simulation content, including the bottom playback and energy area |
+| Right workspace edge | Optional closable inspection panel | No inspection or other side panel; its area belongs to the editor |
+| Below widget | Guided investigations and comparisons | May remain below; all sequence mutations are performed inside the editor |
 
-Reuse `OperationField` for labeled input/action rows, `MetricsDisplay` for measurements, and established panels, buttons, tabs, segmented controls, callouts, and popup classes. Avoid a separate visual system.
+#### Inspection expansion and contraction
+
+- Clicking a residue while paused opens a right-hand inspection panel styled like the Classic HW popup/card, **in the layout flow** rather than floating over the chain.
+- Opening shrinks the main simulation panel from its right edge to make room. Closing expands it rightward to fill all recovered workspace width, with no empty reserved gutter.
+- Animate the inner grid width and panel appearance together; a provisional 250 ms eased transition is appropriate. Keep the left sidebar fixed and preserve simulation positions, energy, time, and paused status. Resize only the viewport/fit transform, never physical coordinates.
+- Keep the same inspector open when selecting another residue; update its content without closing/reopening the width transition. Handle interrupted/repeated open/close actions without jumps.
+- When another optional side panel is used, it shares this right-side region. The editor always replaces the entire workspace, regardless of which side panel was open.
+- Respect reduced-motion preferences by changing layout immediately. At narrower widths, put inspection below the chain instead of squeezing it; at 720 px stack controls/workspace, retaining accessible playback near the chain.
+
+Reuse `OperationField` for labeled input/action rows, `MetricsDisplay` where useful, and established panels, buttons, segmented controls, and callouts. Use a scoped workspace layout rather than changing shared widget behavior globally.
 
 ### Brand and visual rules
 
@@ -111,17 +121,45 @@ Use an extended, straight 2D chain in water with Play prominently available. Typ
 
 Show N and C termini and numbered positions. Three-letter labels default on and can be toggled independently of colors and selection. Prompt: “Which side chains do you predict will be most exposed to water?”
 
-### Sequence and ratio editing
+### Sequence editor — complete workspace replacement
 
-- The composition slider sets a target percentage of polar residues, including charged residues. Display actual integer counts and the achieved ratio after rounding.
-- Generate real identities from the relevant amino acid groups with a seeded generator. Never replace molecular identities with generic P/H placeholders in the interface.
-- A ratio-slider adjustment regenerates a new linear sequence immediately (coalesce rapid input events as needed), clears the previous run, and leaves the new experiment paused until Play. There is no separate Apply requirement.
-- Permit individual replacement, drag-to-reorder in the sequence editor, and adding/removing residues. No typed sequence input. Distinguish sequence reordering from dragging a bead spatially in the simulation.
-- Lock all identity, order, length, and composition controls once playback has begun, including during a mid-run pause or rewind. Restart returns to an editable, paused linear chain. Solvent switching and spatial movement do not change primary sequence.
-- Editing the real teaching sequence creates an explicitly labeled Sandbox variant and invalidates its original native-reference claim. Teaching comparisons may use separately validated mutation examples; never force an edited chain into the original reference.
-- Offer **Shuffle order, keep composition** to teach why sequence order matters.
-- Offer undo for pre-run sequence edits. Clearly explain that moving the ratio slider replaces the current sequence. Disable adding above 100 residues.
-- Explain that synthetic sequences made from real amino acids are not necessarily naturally occurring proteins.
+- **Edit sequence** switches the main workspace to a dedicated editor styled after the **Sequence lab primary structure editor**. It is not a modal, left sidebar editor, or drawer underneath the simulation.
+- The editor replaces the chain canvas, all playback controls (Play/Rewind/Restart/speed/timeline), internal energy bar/history, and any inspection/other side panel. It spans the combined main-plus-side-panel width while the left controls remain visible.
+- Respect the existing pre-run editing rule: once playback has begun, disable Edit sequence with “Restart to edit sequence,” including while paused/rewound. Restart returns to a straight, paused, editable experiment. Do not silently erase a run just to open the editor.
+- Use an explicit **Back to simulation** action. Without edits, preserve the experiment. Sequence changes take effect immediately, reset the experiment to time zero/straight geometry, and remain paused on return; no separate Apply button or automatic Play. Keep inspection closed on return.
+- Keep view state (`simulation` or `editor`), edit selection, inspector selection, and simulation state separate. The simulation remains paused throughout editing; hidden simulation controls cannot receive focus or commands.
+
+#### Sequence pages and selection
+
+- Show **20 residues per page**, with real three-letter codes, polar/nonpolar colors, and global position numbers. Use the compact tile/bead style from Sequence lab, preferably two rows of ten at desktop widths; reflow on small screens without reducing the page size.
+- Provide **Previous 20 / Next 20**, current page, total count, and range such as “Positions 21–40 of 76 · Page 2 of 4.” The last page may contain fewer than 20; disable unavailable page directions. At 100 residues there are five pages.
+- Clicking a tile highlights one residue as the editing target; clicking it again or **Clear selection** removes the selection. Editor clicks do not open chemical inspection.
+- Drag-to-reorder changes primary sequence only in this editor. Provide a keyboard-accessible reorder alternative and previous/next-page transfer controls so pagination does not prevent movement across a page boundary.
+- Paging clears edit selection to prevent unintended changes to offscreen residues. Selection and action helper text must always agree.
+
+#### Amino acid dropdown and actions
+
+- A labeled native dropdown lists all 20 real amino acids as full name plus three-letter code (for example, “Serine (Ser) — polar”). The chosen identity is used for Add and Replace; merely changing the dropdown does not mutate the chain.
+- Keep **Add amino acid** and **Delete amino acid** available. Show an additional **Replace selected** button only while one residue is highlighted.
+
+| Action | Nothing highlighted | One residue highlighted |
+| --- | --- | --- |
+| Add amino acid | Append the dropdown identity to the end | Insert the dropdown identity immediately after the selected residue |
+| Delete amino acid | Pop/remove the final residue | Delete the selected residue |
+| Replace selected | Hidden/unavailable | Replace only the selected identity with the dropdown identity |
+
+- Show the actual target in helper text: “Append to end,” “Delete last residue (76),” “Insert after residue 12,” or “Replace residue 12.”
+- Following a selected insertion, select the new residue and show its page. For an unselected append, keep selection empty and navigate to the appended residue's page. Clear selection after deletion and clamp the page to a valid remaining page. Replacement retains selection. Renumber global positions after all structural edits.
+- Enforce the 100-residue cap for Add; disable deletion at the supported minimum (minimum still to be validated). Offer undo for sequence changes; never type/import raw sequence text.
+
+#### Polar:nonpolar composition — editor only
+
+- Move the composition slider entirely into the editor, in the lower action/control area that replaces the simulation playback and energy region. There is no editable composition slider in the main simulation view or persistent left controls.
+- The slider sets a target percentage of polar residues, including charged residues. Display actual integer counts and the achieved ratio after rounding.
+- A slider adjustment regenerates the **whole sequence at its current length**, not only the visible 20 residues. Coalesce rapid input events as needed, preserve real amino acid identities, reset selection and paging to the first page, and leave a new straight-chain experiment paused for return to simulation.
+- Explain clearly that the slider replaces the current sequence. Preserve undo, avoid a separate Apply step, and never autoplay. Individual edits also update the displayed achieved composition.
+- Offer **Shuffle order, keep composition** inside the editor to teach why order matters.
+- Changes to a real teaching sequence create a labeled Sandbox variant and invalidate the original native-reference claim. Synthetic sequences contain real amino acids but need not be naturally occurring proteins. Validated teaching mutation comparisons must also use the editor, not a separate mutation form under the simulation.
 
 ### Playback and state handling
 
@@ -161,13 +199,14 @@ Separate experiment state (`ready`, `running`, `paused`, `rewound`, `settled`, `
 
 ### Amino acid inspection
 
-- While paused at the beginning, midway, or end, a normal bead click opens inspection directly unless the explicit **Edit sequence** replacement tool is active. Clicking in replacement mode selects a replacement target instead. A pointer movement threshold distinguishes dragging from clicking. Do not require double-click as the primary inspection path.
+- While paused at the beginning, midway, or end, a normal Simulation bead click opens inspection directly. In the separate editor, tile clicks select edit targets instead; the chain view and inspector are absent. A pointer movement threshold distinguishes spatial dragging from clicking. Do not require double-click as the primary inspection path.
 - Show name, one-/three-letter codes, category, charge assumptions, side-chain explanation, and an accurate 2D chemical drawing.
 - Show the specific amino acid's accurate 2D structure alongside the paused chain, with the amino group, carboxyl group, central (alpha) carbon, and actual R group clearly labeled. The diagram and explanatory labels should sit side by side where space permits.
 - Label the complete amino-acid drawing as a free-amino-acid reference: internal peptide residues have linked amino/carboxyl groups rather than free terminal groups. Include a small peptide-linkage explanation or optional residue view without obscuring the requested complete amino acid.
 - Use locally bundled, reviewed SVG chemical diagrams and a textual description. Retain stereochemistry, glycine's lack of a chiral center, and proline's ring correctly.
-- Inspection opens only while paused and closing keeps the experiment paused. Provide a conspicuous Close button, Escape, and outside-click dismissal; no accidental sequence change. The exact panel/popup presentation remains provisional.
-- If a popup is used, it uses `.popup-overlay` and `.panel.popup`, accessible dialog labeling, focus trapping/restoration, scroll locking, Escape, and outside-click dismissal.
+- Inspection opens only in the paused Simulation view, in the confirmed right-hand in-flow popup-style panel. Closing keeps the experiment paused and animates the simulation rightward; opening reverses that animation. Do not use a dimmed page overlay or a modal that obscures the chain.
+- Provide a conspicuous Close button and Escape dismissal, a named complementary region, and an accessible focus path. Return focus to the triggering residue when dismissed. Do not trap focus, set `aria-modal`, or lock page scrolling for this nonmodal panel.
+- Editor selection is independent of inspection; opening the editor closes/hides every side panel and removes its controls from tab order. Clicking another bead in Simulation changes the existing inspector content. Avoid global outside-click dismissal that conflicts with picking residues or playback.
 
 ## 5. Energy display and teaching metrics
 
@@ -280,7 +319,7 @@ app/src/widgets/chem/protein-folding/
   data/amino-acids.ts          # reviewed identity/chemistry registry
   data/presets.ts              # sequences, seeds, lessons, reference provenance
   assets/amino-acids/*.svg     # locally bundled 2D chemistry diagrams
-  components/                 # controls, playback, inspector, energy, sequence UI
+  components/                 # sidebar, workspace switch, animated inspector, editor/pager, playback, energy
   rendering/                  # 2D SVG/Canvas, picking, labels, planar dragging
   physics/                    # geometry, potentials, forces, integrator, exposure
   simulation/                 # worker, state machine, commands, replay/checkpoints
@@ -296,7 +335,7 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 
 ### Phase 1 — specification, chemistry, and HW shell
 
-**Build:** route/card, responsive `WidgetShell`, static 2D extended-chain view, initial paused state, Teaching/Sandbox controls, real default sequence candidate, color legend, typed amino acid registry draft, interaction/state specification, and documented planar physics candidates. Verify the live `/admin` appearance when browser access is available.
+**Build:** route/card, approved Classic HW controls/workspace shell, animated optional right inspection region, full-workspace editor routing, responsive static 2D chain, initial paused state, Teaching/Sandbox controls, real default sequence candidate, color legend, typed amino acid registry draft, interaction/state specification, and documented planar physics candidates. Verify the live `/admin` appearance when browser access is available.
 
 **Exit:** the page matches shared HW components at desktop/mobile sizes; all 20 identities and classifications have a review checklist; the learner can identify sequence, solvent, Play, and energy regions. No unsupported native-fold claims appear.
 
@@ -308,9 +347,9 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 
 ### Phase 3 — experiment editing and reliable playback
 
-**Build:** immediate ratio regeneration, individual replacement, sequence drag-to-reorder, add/remove with a 100-residue cap, no typed entry, pre-run editing lock, real-sequence presets, Play/Pause/Resume, speed, Rewind/Restart/New trial/Replay, checkpoint/history restoration, label toggle, N/C termini, and synchronized selection.
+**Build:** editor takeover of the main-plus-side-panel workspace, 20-residue pagination and global numbering, explicit selection/clear-selection, all-20-amino-acid dropdown, target-aware append/insert/pop/delete and conditional Replace selected, cross-page reorder, editor-only whole-sequence ratio regeneration, undo, Back to simulation, 100-residue cap, pre-run editing lock, real-sequence presets, Play/Pause/Resume, speed, Rewind/Restart/New trial/Replay, checkpoint/history restoration, labels, and N/C termini.
 
-**Exit:** load/sequence edits/restart are paused; sequence editing is unavailable after Play until Restart; rewind restores geometry, energy, and continuation state; branching is correct; recorded replay matches; Pause/Resume preserves state; speed/frame rate do not change a recorded trajectory; labels never alter physics or category colors. No typed entry or single-step control exists.
+**Exit:** editor and Simulation are mutually exclusive; 20-residue paging, target-aware actions, and last-page clamping work; ratio controls appear only in the editor; Back to simulation shows a straight paused chain after edits; sequence editing is unavailable after Play until Restart; rewind restores geometry, energy, and continuation state; branching is correct; recorded replay matches; Pause/Resume preserves state; speed/frame rate do not change a recorded trajectory; labels never alter physics or category colors. No typed entry or single-step control exists.
 
 ### Phase 4 — direct manipulation and live environment changes
 
@@ -326,7 +365,7 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 
 ### Phase 6 — energy, structures, and guided teaching
 
-**Build:** internal/solvent/effective energy readouts, signed bar and history, exposure metrics, intervention markers, all 20 reviewed chemical diagrams, paused click-to-inspect alongside-chain viewer with labeled chemical groups and easy dismissal, baseline comparisons, and Predict/Test/Explain investigations.
+**Build:** internal/solvent/effective energy readouts, signed bar and history, exposure metrics, intervention markers, all 20 reviewed chemical diagrams, paused click-to-inspect right panel with labeled chemical groups, easy dismissal, smooth expand/contract behavior, and preserved simulation coordinates, baseline comparisons, and Predict/Test/Explain investigations.
 
 **Exit:** plots match worker calculations; different energy quantities and units are explained; solvent changes have explicit comparison boundaries; every residue can be inspected; guided activities connect observed changes to sequence and environment.
 
@@ -347,6 +386,8 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 - A finite-temperature Langevin run is not tested for strict energy conservation or monotonically decreasing energy. Use an isolated deterministic case for appropriate integrator diagnostics.
 - Identical starting state and seed reproduce trajectories; pause/resume and speed changes match an uninterrupted run at equal step counts.
 - Checkpoint restoration includes PRNG/integrator state; recorded interventions replay in order; stale worker snapshots are ignored.
+- Editor state tests cover selected versus unselected actions, deletion/insertion at page boundaries, 100-residue limits, dropdown changes without mutation, whole-chain ratio regeneration, and the post-Play editing lock.
+- Workspace layout changes preserve simulation state and coordinates; hidden editor/inspection controls cannot dispatch operations.
 - Exposure/energy functions behave sensibly for isolated and buried residues, all-polar/all-nonpolar chains, charged groups, Gly/Pro geometry, and out-of-range input.
 - For selected test sequences, validate exposure trends over a trial set rather than asserting every polar residue must be outside.
 
@@ -354,7 +395,15 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 
 - [ ] Open the widget: an extended connected chain is visible and remains paused.
 - [ ] Open Teaching mode with a named real 30–100-residue aqueous reference; Sandbox is separately available.
-- [ ] Change composition before Play: a new straight sequence appears paused without an Apply button.
+- [ ] The main simulation sidebar has no polar:nonpolar slider; composition is editable only inside the sequence editor.
+- [ ] Clicking Edit sequence before Play replaces the canvas, every side panel, playback toolbar, and energy/history area; left controls remain.
+- [ ] Show 20 numbered residues per editor page; Previous/Next reaches the last partial page and all five pages at 100 residues.
+- [ ] With no selection, Add appends and Delete pops the final residue using the dropdown identity for Add.
+- [ ] With selection, Add inserts immediately after it, Delete removes it, and conditional Replace selected uses the dropdown identity.
+- [ ] Paging clears edit selection; insertion/deletion correctly updates numbers, visible page, selection, and counts, including page boundaries.
+- [ ] Drag/keyboard reorder works across page boundaries.
+- [ ] Ratio regeneration replaces the complete sequence at current length and clears selection, not just the current 20-residue page; undo is available.
+- [ ] Back to simulation after an edit returns to a straight paused chain without Apply or autoplay, with inspection closed.
 - [ ] Replace, drag-to-reorder, add, and remove residues before a run; enforce the 100-residue cap.
 - [ ] After Play, sequence edits remain disabled even when paused/rewound; solvent switching remains enabled. Restart restores editing.
 - [ ] Typed sequence input and single-step playback are absent.
@@ -364,7 +413,10 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 - [ ] Switch water → nonpolar while running: time continues, geometry stays continuous, and subsequent motion adapts.
 - [ ] Switch solvent while paused: the energy and environment update, while positions/time stay fixed until resumed.
 - [ ] Switch back to water and observe relaxation without a forced return to the original shape.
-- [ ] While paused, click a bead outside replacement mode: its 2D structure shows amino/carboxyl groups, alpha carbon, and actual R group alongside the chain. Close easily without resuming or editing.
+- [ ] While paused, clicking a bead opens the right inspector with labeled amino/carboxyl groups, alpha carbon, and actual R group.
+- [ ] Opening inspection smoothly shrinks the simulation from the right; closing expands it to fill the freed area. No reserved gutter, reset, coordinate changes, or unintended playback.
+- [ ] Rapid open/close and switching inspected residues avoid layout jumps; reduced-motion settings remove the transition; narrow layouts stack cleanly.
+- [ ] The editor takes the whole workspace even when inspection or another side panel was open; hidden side panels are inaccessible until Simulation returns.
 - [ ] Inspect all 20 amino acids; peptide/free-molecule distinctions are accurate.
 - [ ] Rewind restores earlier geometry/energy; resume follows history or branches correctly after an intervention. Restart creates a straight, paused chain.
 - [ ] Replay the same experiment and event log twice: trajectories agree within the declared tolerance.
@@ -385,6 +437,10 @@ Use existing `app` scripts: `npm test`, `npm run build`, and `npm run lint`, doc
 
 Audience: high school molecular/cellular biology students. Main lesson: small sequence changes can have large consequences, and supported unchanged sequences converge to similar reference-like outcomes despite differing pathways. Classroom clarity takes priority while preserving accurate explanations. Teaching and Sandbox modes are required. Use a real 30–100-residue aqueous default; hard cap 100. Include ratio regeneration, replacement, sequence drag-to-reorder, addition/removal, no typed input, no mid-run sequence edits, and live solvent switching. Use an actual 2D simulation, paused click inspection with labeled functional groups and easy dismissal, Rewind and Restart, and no single-step control. The answer numbered 6 is interpreted as the repeatability preference because it explicitly addresses varying pathways and similar endpoints.
 
+### Confirmed layout refinement
+
+Use the Classic HW skeleton. Closing the right inspection panel smoothly expands the simulation to the right; opening inspection reverses that layout transition. Edit sequence replaces the complete simulation/side-panel/playback/energy workspace with a Sequence lab-style editor. Show 20 residues per page with Previous/Next navigation. Add/Delete append/pop when unselected and insert-after/delete-target when selected; selection reveals Replace selected. A dropdown chooses the specific identity for Add/Replace. The composition slider exists only in the editor, in its lower action area. Keep pre-run sequence editing and explicit return to a paused simulation.
+
 ### Still unanswered or requiring evidence
 
 Keep these as provisional recommendations rather than confirmed user preferences:
@@ -393,7 +449,7 @@ Keep these as provisional recommendations rather than confirmed user preferences
 - Generic versus named nonpolar liquid; any continuous polarity slider.
 - Extra temperature, pH, salt, or interaction controls.
 - Energy display complexity and the primary student-facing energy quantity.
-- Final panel layout, polar/nonpolar colors, labels-on default, and optional overlays.
+- Labels-on default and optional overlays; the Classic HW skeleton, expanding right inspector, editor takeover, and blue/orange visual treatment are now chosen.
 - Guided challenge depth and feedback; the two required modes are already confirmed.
 - Comparison UI, persistence, exports, and sharing.
 - Priority devices, full accessibility targets, backend/dependency permissions, deadline, and first-release priorities.
@@ -403,6 +459,14 @@ Keep these as provisional recommendations rather than confirmed user preferences
 Review residue structures and solvent parameter validity before claiming realism.
 
 Optional after the required release: advanced temperature/ionic-strength controls with validated parameter ranges, permanent pinning, side-by-side replay, exported experiment JSON, contact maps, richer atomic views, teacher-authored presets, and an explicitly separate aggregation lesson. These must not delay the core solvent, manipulation, structure-inspection, and playback features.
+
+## Approved visual direction and revised mockups
+
+- `work/mockups/classic-hw-simulation-v2.png`: approved Classic HW shell with optional right inspection and no main-menu composition slider.
+- `work/mockups/classic-hw-editor-v2.png`: full-workspace editor, paged sequence, selected insertion/deletion/replacement, and editor-only composition controls.
+- `work/mockups/classic-refinement-prompts.txt`: exact prompts and reference roles used with the built-in image-generation tool.
+
+These are static design references, not functioning physics or animation. The explicit behavior and accessibility requirements in this plan govern implementation; a screenshot cannot demonstrate the expand/contract transition. Earlier four-way mockups are exploratory alternatives superseded by this selected direction.
 
 ## References and implementation evidence
 
