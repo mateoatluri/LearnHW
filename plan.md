@@ -66,14 +66,15 @@ For the native reference lesson, evaluate an explicitly labeled structure-based 
 - Existing building blocks: `app/src/components/widget.tsx`, `app/src/components/icons.tsx`, `app/src/index.css`, and `app/src/secondary.css`.
 - Existing stack: React 19, TypeScript, Vite, React Router, Three.js, and Vitest. Reuse React/TypeScript and the testing tools; use SVG or Canvas 2D for this widget rather than requiring Three.js/WebGL.
 
-### Proposed placement
+### Confirmed placement and platform
 
 - Title: **Protein Folding Explorer**.
 - Route: `/chem/protein-folding`, registered as a lazy-loaded React widget in `app/src/App.tsx`.
 - Add a card to `app/src/pages/Chem.tsx`; preserve the existing site header and navigation.
 - Breadcrumb: Home → Chemistry → Protein Folding Explorer.
 - Intro: “Build a chain, predict its fold, and test how the surrounding liquid changes its shape.”
-- Provisional implementation recommendation: keep the simulation client-side without accounts or a server. Backend/dependency constraints have not yet been answered.
+- Keep the widget client-side and account-free. Use the existing stack. Consider new dependencies only if the prototype exposes a specific gap.
+- Desktop Chrome is the primary browser target. Use SVG first. Benchmark the default and 100-residue chains and switch to Canvas 2D if SVG misses the performance target.
 
 ### Layout — approved Classic HW skeleton
 
@@ -85,7 +86,7 @@ Use the **Classic HW** mockup as the approved visual skeleton: fixed left contro
 | Left controls | Preset, solvent, Edit sequence, label toggle, legend; no composition slider | Remains in place; Edit sequence indicates the active view |
 | Main workspace | Chain canvas, playback/rewind/restart, energy bar/history | Editor spans the complete workspace and replaces all simulation content, including the bottom playback and energy area |
 | Right workspace edge | Optional closable inspection panel | No inspection or other side panel; its area belongs to the editor |
-| Below widget | Guided investigations and comparisons | May remain below; all sequence mutations are performed inside the editor |
+| Below widget | Brief prototype prompts; guided investigations and comparisons in Phase 6 | May remain below; all sequence mutations are performed inside the editor |
 
 #### Inspection expansion and contraction
 
@@ -117,9 +118,9 @@ Reuse `OperationField` for labeled input/action rows, `MetricsDisplay` where use
 
 Open Teaching mode with a real, sourced polypeptide of 30–100 amino acid residues, a known primary sequence, and a known structure under documented aqueous conditions. Select the exact example during scientific validation; do not substitute a synthetic default. Show its name and provenance. The user specified amino acid residues, not 30–100 separate polypeptide molecules.
 
-Use an extended, straight 2D chain in water with Play prominently available. Typical experiments should be 30–100 residues; enforce a hard maximum of 100. The minimum allowed after deletions remains to be decided. The extended chain is a teaching starting arrangement, not an atomic all-trans structure.
+Use an extended, straight 2D chain in water with Play prominently available. Typical experiments should be 30–100 residues; enforce 10–100 residues in Sandbox, including after deletions. The extended chain is a teaching starting arrangement, not an atomic all-trans structure.
 
-Show N and C termini and numbered positions. Three-letter labels default on and can be toggled independently of colors and selection. Prompt: “Which side chains do you predict will be most exposed to water?”
+Show N and C termini and numbered positions. Three-letter labels default on. Toggling them leaves playback, colors, and selection unchanged. Prompt: “Which side chains do you predict will be most exposed to water?”
 
 ### Sequence editor — complete workspace replacement
 
@@ -150,7 +151,7 @@ Show N and C termini and numbered positions. Three-letter labels default on and 
 
 - Show the actual target in helper text: “Append to end,” “Delete last residue (76),” “Insert after residue 12,” or “Replace residue 12.”
 - Following a selected insertion, select the new residue and show its page. For an unselected append, keep selection empty and navigate to the appended residue's page. Clear selection after deletion and clamp the page to a valid remaining page. Replacement retains selection. Renumber global positions after all structural edits.
-- Enforce the 100-residue cap for Add; disable deletion at the supported minimum (minimum still to be validated). Offer undo for sequence changes; never type/import raw sequence text.
+- Enforce the 100-residue cap for Add; disable deletion at 10 residues. Offer undo for sequence changes; never type/import raw sequence text.
 
 #### Polar:nonpolar composition — editor only
 
@@ -276,7 +277,7 @@ F_i = -gradient_i(U_active_mode)         # planar x/y coordinates
 
 ### Native-state reliability gate
 
-Select a real 30–100-residue polypeptide with a documented aqueous reference, full primary sequence, experimental source, and a defensible planar mapping. The exact default is not selected yet. Do not choose a shorter peptide or an isolated motif solely to simplify convergence.
+Select a real 30–100-residue polypeptide with a documented aqueous reference, full primary sequence, experimental source, and a defensible planar mapping. Evaluate chicken villin HP36 (PDB 1VII) first. The deposited 36-residue construct includes an N-terminal methionine beyond the natural 35-residue subdomain. The solution NMR experiment reports pH 3.7 and 303 K. Document the experimental conditions, verify the construct and chemistry, and test the planar mapping before selecting it as the default. [Structure](https://www.rcsb.org/structure/1VII) · [Experimental conditions](https://www.rcsb.org/experimental/1VII) · [Construct comparison](https://pmc.ncbi.nlm.nih.gov/articles/PMC2373478/). Do not choose a shorter peptide or an isolated motif solely to simplify convergence.
 
 Validate convergence from the baseline start, then test a documented seed/start-geometry matrix for similar planar reference outcomes and time to settle. Different pathways across independent trials are expected and acceptable. Publish supported examples and criteria. If the unbiased model fails, keep it as an exploration model and use the clearly labeled reference-based lesson; do not silently add attraction to the answer. Sequence mutations and unsupported solvents remove any native-match guarantee.
 
@@ -297,7 +298,7 @@ Registry fields: identity, codes, display category, protonation/charge assumptio
 
 ## 8. Learning design
 
-Use an optional **Predict → Test → Explain** flow while keeping free exploration available.
+Use brief contextual prompts in the phases 1–4 prototype. In Phase 6, add one in-session baseline comparison and an optional **Predict → Test → Explain** flow while keeping free exploration available.
 
 1. **Water and side chains:** predict which residues become exposed; compare exposure before and after folding.
 2. **Composition versus order:** compare equal-composition sequences with different arrangements. Ask why they differ.
@@ -306,7 +307,7 @@ Use an optional **Predict → Test → Explain** flow while keeping free explora
 5. **Small changes, large effects (main investigation):** save a baseline, restart, replace one residue or reorder a small segment, then compare new runs. Include a validated disruptive example and a tolerated change. Explain that a mutation may change structure or stability, but a large effect is not inevitable; arbitrary edits move to Sandbox.
 6. **Similar endpoint, different paths:** rerun the unchanged teaching example with different noise seeds, compare convergence, and explain the reference-informed model and 2D limitations.
 
-Use short contextual gold-bordered callouts, expandable “Why?” explanations, and optional force/exposure overlays. Explain nonpolar clustering through reduced unfavorable solvent exposure. Do not assign an unfolding score merely from the polar fraction.
+Use short contextual gold-bordered callouts, expandable “Why?” explanations, and optional force/exposure overlays, off by default. Explain nonpolar clustering through reduced unfavorable solvent exposure. Do not assign an unfolding score merely from the polar fraction.
 
 Save a baseline snapshot and metrics for comparison. Show shared scales and event markers; avoid misleading direct energy comparisons between different sequences or solvent Hamiltonians. Offer reflection prompts and qualitative feedback without requiring student accounts.
 
@@ -337,19 +338,19 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 
 **Build:** route/card, approved Classic HW controls/workspace shell, animated optional right inspection region, full-workspace editor routing, responsive static 2D chain, initial paused state, Teaching/Sandbox controls, real default sequence candidate, color legend, typed amino acid registry draft, interaction/state specification, and documented planar physics candidates. Verify the live `/admin` appearance when browser access is available.
 
-**Exit:** the page matches shared HW components at desktop/mobile sizes; all 20 identities and classifications have a review checklist; the learner can identify sequence, solvent, Play, and energy regions. No unsupported native-fold claims appear.
+**Exit:** the page matches shared HW components in desktop Chrome and at narrow widths; all 20 identities and classifications have a review checklist; the learner can identify sequence, solvent, Play, and energy regions. No unsupported native-fold claims appear.
 
 ### Phase 2 — physics prototype and feasibility decision
 
-**Build:** standalone fixed-step worker simulation, seeded perturbations, bonded geometry, excluded volume, solvent exposure terms, force/energy consistency checks, and a diagnostic view. Evaluate planar representations at 30–100 residues; investigate symmetry, self-crossing, metastability, planar reference mapping, and nonpolar-solvent behavior.
+**Build:** standalone fixed-step worker simulation, seeded perturbations, bonded geometry, excluded volume, solvent exposure terms, force/energy consistency checks, and a diagnostic view. Evaluate planar representations at 10, 30, the reference candidate length, and 100 residues; investigate symmetry, self-crossing, metastability, planar reference mapping, and nonpolar-solvent behavior.
 
-**Exit:** mixed chains across the 30–100-residue target range exhibit qualitative water-driven nonpolar burial without center attraction; dynamics remain finite, connected, and reproducible; a solvent switch changes forces without resetting geometry. Record selected model, sources, timestep, validity limits, and browser performance. If these criteria fail, revise the model before building more UI around it.
+**Exit:** mixed chains across the 30–100-residue target range exhibit qualitative water-driven nonpolar burial without center attraction; dynamics remain finite, connected, and reproducible across the 10–100-residue editing range; a solvent switch changes forces without resetting geometry. Record selected model, sources, timestep, validity limits, and browser performance. If these criteria fail, revise the model before building more UI around it.
 
 ### Phase 3 — experiment editing and reliable playback
 
-**Build:** editor takeover of the main-plus-side-panel workspace, 20-residue pagination and global numbering, explicit selection/clear-selection, all-20-amino-acid dropdown, target-aware append/insert/pop/delete and conditional Replace selected, cross-page reorder, editor-only whole-sequence ratio regeneration, undo, Back to simulation, 100-residue cap, pre-run editing lock, real-sequence presets, Play/Pause/Resume, speed, Rewind/Restart/New trial/Replay, checkpoint/history restoration, labels, and N/C termini.
+**Build:** editor takeover of the main-plus-side-panel workspace, 20-residue pagination and global numbering, explicit selection/clear-selection, all-20-amino-acid dropdown, target-aware append/insert/pop/delete and conditional Replace selected, cross-page reorder, editor-only whole-sequence ratio regeneration, undo, Back to simulation, 10–100-residue limits, pre-run editing lock, real-sequence presets, Play/Pause/Resume, speed, Rewind/Restart/New trial/Replay, checkpoint/history restoration, labels, and N/C termini.
 
-**Exit:** editor and Simulation are mutually exclusive; 20-residue paging, target-aware actions, and last-page clamping work; ratio controls appear only in the editor; Back to simulation shows a straight paused chain after edits; sequence editing is unavailable after Play until Restart; rewind restores geometry, energy, and continuation state; branching is correct; recorded replay matches; Pause/Resume preserves state; speed/frame rate do not change a recorded trajectory; labels never alter physics or category colors. No typed entry or single-step control exists.
+**Exit:** editor and Simulation are mutually exclusive; 20-residue paging, target-aware actions, and last-page clamping work; ratio controls appear only in the editor; Back to simulation shows a straight paused chain after edits; sequence editing is unavailable after Play until Restart; rewind restores geometry, energy, and continuation state; branching is correct; recorded replay matches within a documented tolerance in desktop Chrome; Pause/Resume preserves state; speed/frame rate do not change a recorded trajectory; labels never alter physics or category colors. No typed entry or single-step control exists.
 
 ### Phase 4 — direct manipulation and live environment changes
 
@@ -373,9 +374,9 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 
 **Build:** keyboard/screen-reader alternatives, reduced-motion support, small-screen refinements, offline core assets, 2D renderer/worker failure handling, numerical recovery, and final science/UI review.
 
-**Exit:** meaningful physics/state tests pass, application build passes, feature lint issues are resolved, and manual acceptance checks below pass. Target responsive interaction and 30+ rendered fps on a representative school device at the validated default chain length; lower rendering detail before compromising numerical stability. Record tested device/browser/chain limits.
+**Exit:** meaningful physics/state tests pass, application build passes, feature lint issues are resolved, and manual acceptance checks below pass. Target responsive interaction and 30+ rendered fps in desktop Chrome on representative school hardware at the validated default chain length; lower rendering detail before compromising numerical stability. Record tested device/browser/chain limits.
 
-**Delivery boundary:** phases 1–4 provide an exploratory prototype. The full requested teaching experience includes phases 5–7. Publishing or deployment is a separate action after the implementation is reviewed.
+**First milestone:** phases 1–4 provide an exploratory prototype. Review the Phase 2 feasibility results before committing to a classroom release date. The full classroom experience includes phases 5–7. Publishing or deployment is a separate action after implementation review.
 
 ## 11. Verification and acceptance checklist
 
@@ -386,7 +387,7 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 - A finite-temperature Langevin run is not tested for strict energy conservation or monotonically decreasing energy. Use an isolated deterministic case for appropriate integrator diagnostics.
 - Identical starting state and seed reproduce trajectories; pause/resume and speed changes match an uninterrupted run at equal step counts.
 - Checkpoint restoration includes PRNG/integrator state; recorded interventions replay in order; stale worker snapshots are ignored.
-- Editor state tests cover selected versus unselected actions, deletion/insertion at page boundaries, 100-residue limits, dropdown changes without mutation, whole-chain ratio regeneration, and the post-Play editing lock.
+- Editor state tests cover selected versus unselected actions, deletion/insertion at page boundaries, 100-residue limits, dropdown changes without mutation, whole-chain ratio regeneration, and the post-Play editing lock. Check that Delete is disabled at 10 residues.
 - Workspace layout changes preserve simulation state and coordinates; hidden editor/inspection controls cannot dispatch operations.
 - Exposure/energy functions behave sensibly for isolated and buried residues, all-polar/all-nonpolar chains, charged groups, Gly/Pro geometry, and out-of-range input.
 - For selected test sequences, validate exposure trends over a trial set rather than asserting every polar residue must be outside.
@@ -404,7 +405,7 @@ Each phase should leave a concrete reviewable result. Complete its exit criteria
 - [ ] Drag/keyboard reorder works across page boundaries.
 - [ ] Ratio regeneration replaces the complete sequence at current length and clears selection, not just the current 20-residue page; undo is available.
 - [ ] Back to simulation after an edit returns to a straight paused chain without Apply or autoplay, with inspection closed.
-- [ ] Replace, drag-to-reorder, add, and remove residues before a run; enforce the 100-residue cap.
+- [ ] Replace, drag-to-reorder, add, and remove residues before a run; enforce the 10–100-residue limits.
 - [ ] After Play, sequence edits remain disabled even when paused/rewound; solvent switching remains enabled. Restart restores editing.
 - [ ] Typed sequence input and single-step playback are absent.
 - [ ] Toggle three-letter labels repeatedly: polar/nonpolar colors and residue selection persist.
@@ -441,26 +442,23 @@ Audience: high school molecular/cellular biology students. Main lesson: small se
 
 Use the Classic HW skeleton. Closing the right inspection panel smoothly expands the simulation to the right; opening inspection reverses that layout transition. Edit sequence replaces the complete simulation/side-panel/playback/energy workspace with a Sequence lab-style editor. Show 20 residues per page with Previous/Next navigation. Add/Delete append/pop when unselected and insert-after/delete-target when selected; selection reveals Replace selected. A dropdown chooses the specific identity for Add/Replace. The composition slider exists only in the editor, in its lower action area. Keep pre-run sequence editing and explicit return to a paused simulation.
 
-### Still unanswered or requiring evidence
+### Confirmed prototype defaults and remaining evidence
 
-Keep these as provisional recommendations rather than confirmed user preferences:
-
-- Spatial dragging during playback: temporary pause versus continuous physics; whether permanent pinning is desired. Mid-run sequence editing is prohibited either way.
-- Generic versus named nonpolar liquid; any continuous polarity slider.
-- Extra temperature, pH, salt, or interaction controls.
-- Energy display complexity and the primary student-facing energy quantity.
-- Labels-on default and optional overlays; the Classic HW skeleton, expanding right inspector, editor takeover, and blue/orange visual treatment are now chosen.
-- Guided challenge depth and feedback; the two required modes are already confirmed.
-- Comparison UI, persistence, exports, and sharing.
-- Priority devices, full accessibility targets, backend/dependency permissions, deadline, and first-release priorities.
-- Placement in Chemistry versus a broader biology collection, and availability of scientific review.
-- Exact real reference, planar mapping, parameter sources, allowed minimum after deletions, and convergence validation. Select using evidence in phases 1–2; the 100-residue maximum and 30–100 typical range are confirmed.
-
-Review residue structures and solvent parameter validity before claiming realism.
+- Temporarily pause physics during a running drag and resume only if it was running. Label toggles leave playback uninterrupted. Start with labels on and optional overlays off. Lead with internal potential energy and show the effective model energy alongside it.
+- Use Water and Nonpolar model solvent. Defer named solvents, continuous polarity, extra environmental controls, and permanent pinning. Comparison stays within the current session in Phase 6. Persistence, export, and sharing are later work.
+- Identify a scientific reviewer early. Use OpenStax to check classroom explanations and source the individual amino-acid structures. Review the reference and model assumptions before Phase 5 and the student-facing claims before release. Phase 2 still needs to establish viable parameters, a valid planar mapping, and a representative hardware benchmark. Set contact, shape, and convergence criteria before making native-reference claims.
+- Verify the live HW style guide when access is available. Use the local style guide and repository styles for the desktop mockup review.
 
 Optional after the required release: advanced temperature/ionic-strength controls with validated parameter ranges, permanent pinning, side-by-side replay, exported experiment JSON, contact maps, richer atomic views, teacher-authored presets, and an explicitly separate aggregation lesson. These must not delay the core solvent, manipulation, structure-inspection, and playback features.
 
 ## Approved visual direction and revised mockups
+
+Review these two desktop Chrome previews before starting widget implementation. Both use the local LearnHW styles and shared components. The sample chain, geometry, and energy values are illustrative.
+
+- [Paused simulation with residue inspection](work/mockups/learnhw-simulation-v3.png)
+- [Full-workspace sequence editor](work/mockups/learnhw-editor-v3.png)
+
+Prior references record the approved layout and the earlier visual exploration.
 
 - `work/mockups/classic-hw-simulation-v2.png`: approved Classic HW shell with optional right inspection and no main-menu composition slider.
 - `work/mockups/classic-hw-editor-v2.png`: full-workspace editor, paged sequence, selected insertion/deletion/replacement, and editor-only composition controls.
@@ -474,4 +472,5 @@ These are static design references, not functioning physics or animation. The ex
 - Local style evidence: `app/src/admin/StyleGuide.tsx`, `app/src/components/widget.tsx`, `app/src/components/icons.tsx`, `app/src/index.css`, and `app/src/secondary.css`.
 - [Sharma et al., A Coarse-Grained Protein Model in a Water-like Solvent (2013)](https://www.nature.com/articles/srep01841): model tradeoffs and the distinction between hydrophobic collapse and full protein structure.
 - [Bereau and Deserno, Generic coarse-grained model for protein folding and aggregation (2009)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3910140/): precedent for richer coarse-grained folding models; research reference, not an adopted/validated engine.
+- [OpenStax Biology 2e: Proteins](https://openstax.org/books/biology-2e/pages/3-4-proteins): classroom review of amino acids, peptide bonds, and protein structure.
 - Planned chemistry/reference-data sources to verify during implementation: [PubChem](https://pubchem.ncbi.nlm.nih.gov/) and [RCSB Protein Data Bank](https://www.rcsb.org/). Specific compound records, structure accessions, licenses, and parameter provenance must be recorded when selected.
