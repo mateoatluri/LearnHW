@@ -37,6 +37,7 @@ const LectureViewer = lazy(() => import('./history/LectureViewer.tsx'))
 const ArrayListVisualizer = lazy(() => import('./pages/ArrayListVisualizer.tsx'))
 const BinaryExplorer = lazy(() => import('./pages/BinaryExplorer.tsx'))
 const QuadraticExplorer = lazy(() => import('./widgets/math/quadratic-explorer/index.tsx'))
+const ProteinFoldingExplorer = lazy(() => import('./widgets/chem/protein-folding/index.tsx'))
 const ExponentialExplorer = lazy(() => import('./widgets/math/exponential-explorer/index.tsx'))
 const LogarithmicExplorer = lazy(() => import('./widgets/math/logarithmic-explorer/index.tsx'))
 const Sha1FlowExplorer = lazy(() => import('./pages/Sha1FlowExplorer.tsx'))
@@ -169,6 +170,7 @@ export default function App() {
         <Route path="stats/:widget" element={<WidgetRoute widgets={STATS_WIDGETS} backTo="/stats" />} />
         <Route path="chem" element={<Chem />} />
         <Route path="chem/overview" element={<Navigate to="/#subject-chem" replace />} />
+        <Route path="chem/protein-folding" element={lazyRoute(<ProteinFoldingExplorer />)} />
         <Route path="chem/crystallization" element={<StaticEmbed title="Crystallization Explorer" src="/static/chem/crystallization/crystallization.html" />} />
         <Route path="econ" element={<Econ />} />
         <Route path="econ/overview" element={<Navigate to="/#subject-econ" replace />} />

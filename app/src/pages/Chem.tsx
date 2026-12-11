@@ -16,6 +16,14 @@ export default function Chem() {
             <span className="button">Open</span>
           </Link>
 
+          <Link className="widget-card" to="/chem/protein-folding">
+            <div className="title-row">
+              <h3>Protein Folding Explorer</h3>
+            </div>
+            <p>Build an amino acid chain and explore how sequence order and solvent can affect its shape.</p>
+            <span className="button">Open</span>
+          </Link>
+
           <a className="widget-card" href="/static/chem/index.html">
             <div className="title-row">
               <h3>Legacy Chem Index</h3>
