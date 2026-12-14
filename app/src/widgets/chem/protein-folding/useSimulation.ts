@@ -4,6 +4,8 @@ import type { Command, Snapshot, WorkerRequest, WorkerResponse } from './experim
 import type { Solvent } from './model'
 import type { Residue } from './residues'
 
+const STEPS_PER_UPDATE = 39
+
 function nextSeed() {
   return crypto.getRandomValues(new Uint32Array(1))[0] || 1
 }
@@ -14,6 +16,7 @@ export function useSimulation(initialSequence: Residue[]) {
   const seed = useRef(0)
   const ids = useRef({ next: 0, interaction: 0, epoch: 0, pending: 0 })
   const replayEnd = useRef<number | null>(null)
+  const endpoint = useRef<Snapshot | null>(null)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [running, setRunning] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -33,6 +36,7 @@ export function useSimulation(initialSequence: Residue[]) {
     ids.current.epoch++
     ids.current.pending = 0
     replayEnd.current = null
+    endpoint.current = null
     setRunning(false)
     setError(null)
     setSnapshot(null)
@@ -54,7 +58,10 @@ export function useSimulation(initialSequence: Residue[]) {
       if (data.epoch !== state.epoch) return
       if (data.id === state.pending) state.pending = 0
       if (data.id < state.interaction) return
-      if (data.snapshot) setSnapshot(data.snapshot)
+      if (data.snapshot) {
+        if (data.snapshot.step === data.snapshot.end) endpoint.current = data.snapshot
+        setSnapshot(data.snapshot)
+      }
       if (data.error || data.snapshot?.error) {
         setError(data.error ?? data.snapshot?.error ?? null)
         setRunning(false)
@@ -87,7 +94,7 @@ export function useSimulation(initialSequence: Residue[]) {
     const onFrame = (now: number) => {
       if (!ids.current.pending && now - last >= 28) {
         last = now
-        send({ type: 'advance', steps: Math.max(1, Math.round(13 * speed)), until: replayEnd.current ?? undefined })
+        send({ type: 'advance', steps: Math.round(STEPS_PER_UPDATE * speed), until: replayEnd.current ?? undefined })
       }
       frame = requestAnimationFrame(onFrame)
     }
@@ -118,5 +125,9 @@ export function useSimulation(initialSequence: Residue[]) {
     send(command)
   }
 
-  return { snapshot, running, setRunning, speed, setSpeed, error, reset, seek, replay, intervene, send, play }
+  function getEndpoint() {
+    return endpoint.current
+  }
+
+  return { snapshot, running, setRunning, speed, setSpeed, error, reset, seek, replay, intervene, send, play, getEndpoint }
 }

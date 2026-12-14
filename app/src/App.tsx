@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Routes, Route, Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom'
+import { Routes, Route, Link, NavLink, Navigate, matchPath, useLocation, useParams } from 'react-router-dom'
 import Home from './pages/Home.tsx'
 import Chem from './pages/Chem.tsx'
 import Econ from './pages/Econ.tsx'
@@ -98,14 +98,15 @@ function LegacyHtcsWidgetRedirect() {
 
 function TopNav() {
   const { pathname } = useLocation()
-  const parentPath = pathname === '/' ? null : (pathname.slice(0, pathname.lastIndexOf('/')) || '/')
+  const folding = matchPath('/chem/protein-folding', pathname) !== null
+  const parentPath = folding ? '/chem' : pathname === '/' ? null : (pathname.slice(0, pathname.lastIndexOf('/')) || '/')
   const parentLabel = parentPath ? (PAGE_NAMES[parentPath] ?? 'Back') : null
 
   return (
-    <header className="hw-topnav">
-      <div className="container container--wide hw-topnav__inner" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
+    <header className={folding ? 'hw-topnav hw-topnav--folding' : 'hw-topnav'}>
+      <div className="container container--wide hw-topnav__inner" style={{ display: 'grid', gridTemplateColumns: 'var(--hw-topnav-columns, 1fr auto 1fr)', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <NavLink to="/" end className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <NavLink to="/" end aria-label="Home" className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <HomeIcon />
           </NavLink>
           {parentLabel && (

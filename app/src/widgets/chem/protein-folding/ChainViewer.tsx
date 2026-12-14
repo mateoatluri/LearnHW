@@ -1,0 +1,281 @@
+import { useEffect, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
+import { SOLVENTS } from './model'
+import type { Point, Solvent } from './model'
+import { RESIDUES } from './residues'
+import type { Residue } from './residues'
+
+const WIDTH = 750
+const HEIGHT = 295
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 6
+
+interface View {
+  scale: number
+  center: Point
+}
+
+interface Camera {
+  zoom: number
+  center: Point
+}
+
+interface Drag {
+  id: number
+  index: number | null
+  start: Point
+  view: View
+  residueStart: Point | null
+  moved: boolean
+}
+
+export interface ChainFrame {
+  sequence: readonly Residue[]
+  positions: Float64Array
+  solvent: Solvent
+  exposure: number | null
+  step: number
+  title: string
+}
+
+interface Props {
+  sequence: readonly Residue[]
+  positions: Float64Array
+  solvent: Solvent
+  labels: boolean
+  selected: number | null
+  running: boolean
+  canMove: boolean
+  onInspect: (index: number) => void
+  onDragStart: () => void
+  onDragEnd: () => void
+  onMove: (index: number, target: Point) => void
+}
+
+function bounds(positions: Float64Array) {
+  let left = Infinity
+  let right = -Infinity
+  let top = Infinity
+  let bottom = -Infinity
+  for (let i = 0; i < positions.length; i += 2) {
+    left = Math.min(left, positions[i])
+    right = Math.max(right, positions[i])
+    top = Math.min(top, positions[i + 1])
+    bottom = Math.max(bottom, positions[i + 1])
+  }
+  return { width: right - left, height: bottom - top, center: { x: (left + right) / 2, y: (top + bottom) / 2 } }
+}
+
+function chainPoints(positions: Float64Array, view: View) {
+  return Array.from({ length: positions.length / 2 }, (_, index) => ({
+    x: WIDTH / 2 + (positions[index * 2] - view.center.x) * view.scale,
+    y: HEIGHT / 2 + (positions[index * 2 + 1] - view.center.y) * view.scale,
+  }))
+}
+
+function bondLine(points: Point[]) {
+  return points.map(({ x, y }) => `${x},${y}`).join(' ')
+}
+
+function pointerInSvg(svg: SVGSVGElement, x: number, y: number) {
+  const transform = svg.getScreenCTM()
+  return transform ? new DOMPoint(x, y).matrixTransform(transform.inverse()) : null
+}
+
+export function ChainViewer({ sequence, positions, solvent, labels, selected, running, canMove, onInspect, onDragStart, onDragEnd, onMove }: Props) {
+  const [camera, setCamera] = useState<Camera | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [frozenView, setFrozenView] = useState<View | null>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const svg = useRef<SVGSVGElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const { center: { x: centerX, y: centerY } } = bounds(positions)
+  const center = { x: centerX, y: centerY }
+  const fitCenter = useRef(center)
+  // Use the starting chain length to set the scale for the entire run.
+  const baseScale = Math.min(42, (WIDTH - 84) / (sequence.length - 1))
+  const zoom = camera?.zoom ?? 1
+  const view = frozenView ?? { center: camera?.center ?? center, scale: baseScale * zoom }
+  const points = chainPoints(positions, view)
+  const last = points[points.length - 1]
+  const radius = Math.min(13, Math.max(3, view.scale * 0.41))
+  const showBeadText = labels && radius >= 7
+
+  useEffect(() => {
+    fitCenter.current = { x: centerX, y: centerY }
+  }, [centerX, centerY])
+
+  useEffect(() => {
+    const node = svg.current
+    const listenerTarget = frame.current
+    if (!node || !listenerTarget) return
+
+    function zoomAt(factor: number, x: number, y: number) {
+      if (drag.current || !node) return
+      const anchor = pointerInSvg(node, x, y)
+      if (!anchor) return
+      setCamera(previous => {
+        const previousZoom = previous?.zoom ?? 1
+        const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, previousZoom * factor))
+        if (previousZoom === nextZoom) return previous
+        const origin = previous?.center ?? fitCenter.current
+        const shift = (1 / previousZoom - 1 / nextZoom) / baseScale
+        return {
+          zoom: nextZoom,
+          center: { x: origin.x + (anchor.x - WIDTH / 2) * shift, y: origin.y + (anchor.y - HEIGHT / 2) * shift },
+        }
+      })
+    }
+
+    function wheel(event: WheelEvent) {
+      if (!event.ctrlKey || !event.cancelable) return
+      event.preventDefault()
+      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? HEIGHT : 1
+      zoomAt(Math.exp(-event.deltaY * units * 0.008), event.clientX, event.clientY)
+    }
+
+    // Safari reports trackpad pinches as gesture events with a cumulative scale.
+    let previousScale = 1
+    function gestureStart(event: Event) {
+      event.preventDefault()
+      previousScale = 1
+    }
+    function gestureChange(event: Event) {
+      const gesture = event as MouseEvent & { scale: number }
+      if (!Number.isFinite(gesture.scale) || gesture.scale <= 0) return
+      event.preventDefault()
+      zoomAt(gesture.scale / previousScale, gesture.clientX, gesture.clientY)
+      previousScale = gesture.scale
+    }
+
+    listenerTarget.addEventListener('wheel', wheel, { passive: false })
+    listenerTarget.addEventListener('gesturestart', gestureStart, { passive: false })
+    listenerTarget.addEventListener('gesturechange', gestureChange, { passive: false })
+    return () => {
+      listenerTarget.removeEventListener('wheel', wheel)
+      listenerTarget.removeEventListener('gesturestart', gestureStart)
+      listenerTarget.removeEventListener('gesturechange', gestureChange)
+    }
+  }, [baseScale])
+
+  function startPointer(event: ReactPointerEvent<SVGSVGElement>) {
+    if (event.button !== 0 || drag.current) return
+    const bead = (event.target as Element).closest<SVGGElement>('[data-residue]')
+    const index = bead && !event.altKey ? Number(bead.dataset.residue) : null
+    if (index === null && !camera) return
+    const start = pointerInSvg(event.currentTarget, event.clientX, event.clientY)
+    if (!start) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const residueStart = index === null ? null : { x: positions[index * 2], y: positions[index * 2 + 1] }
+    drag.current = { id: event.pointerId, index, start, view, residueStart, moved: false }
+  }
+
+  function movePointer(event: ReactPointerEvent<SVGSVGElement>) {
+    const active = drag.current
+    if (!active || event.pointerId !== active.id) return
+    const point = pointerInSvg(event.currentTarget, event.clientX, event.clientY)
+    if (!point) return
+    const dx = point.x - active.start.x
+    const dy = point.y - active.start.y
+    if (!active.moved) {
+      const width = event.currentTarget.getBoundingClientRect().width
+      if (Math.hypot(dx, dy) * width / WIDTH < 4 || (active.index !== null && !canMove)) return
+      active.moved = true
+      setDragging(true)
+      if (active.index !== null) {
+        setFrozenView(active.view)
+        onDragStart()
+      }
+    }
+
+    const { center: origin, scale } = active.view
+    if (active.index === null) {
+      setCamera({ zoom: scale / baseScale, center: { x: origin.x - dx / scale, y: origin.y - dy / scale } })
+    } else if (active.residueStart) {
+      onMove(active.index, {
+        x: active.residueStart.x + dx / scale,
+        y: active.residueStart.y + dy / scale,
+      })
+    }
+  }
+
+  function finishPointer(event: ReactPointerEvent<SVGSVGElement>, cancelled: boolean) {
+    const active = drag.current
+    if (!active || active.id !== event.pointerId) return
+    drag.current = null
+    setDragging(false)
+    setFrozenView(null)
+    if (active.index === null) return
+    if (active.moved) onDragEnd()
+    else if (!running && !cancelled) onInspect(active.index)
+  }
+
+  function adjustZoom(factor: number) {
+    setCamera(previous => ({
+      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (previous?.zoom ?? 1) * factor)),
+      center: previous?.center ?? center,
+    }))
+  }
+
+  return <div className="pf-viewer">
+    <div ref={frame} className={`pf-chain-frame ${solvent === 'nonpolar' ? 'pf-nonpolar-solvent' : ''}`}>
+      <span className="pf-solvent-tag">{SOLVENTS[solvent]}</span>
+      <svg className={`pf-chain ${camera ? 'pf-chain-pannable' : ''} ${dragging ? 'pf-chain-dragging' : ''}`}
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`} ref={svg} role="img" aria-label="Two-dimensional amino acid chain"
+        onPointerDown={startPointer} onPointerMove={movePointer} onPointerUp={event => finishPointer(event, false)}
+        onPointerCancel={event => finishPointer(event, true)} onLostPointerCapture={event => finishPointer(event, true)}>
+        <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth="2.2" />
+        <text x={points[0].x - radius - 9} y={points[0].y - radius - 1} className="pf-terminal">N</text>
+        <text x={last.x + radius + 3} y={last.y + radius + 10} className="pf-terminal">C</text>
+        {points.map((point, index) => {
+          const amino = RESIDUES[sequence[index]]
+          return <g key={index} transform={`translate(${point.x}, ${point.y})`} className="pf-bead" data-residue={index}>
+            <title>{index + 1}. {amino.name} ({amino.code})</title>
+            <circle r={radius + 3} fill="transparent" />
+            {selected === index && <circle r={radius + 3} fill="none" stroke="var(--hw-gold)" strokeWidth="3" />}
+            <circle r={radius} className={amino.polar ? 'pf-polar' : 'pf-nonpolar'} stroke="var(--hw-secondary-black)" strokeWidth="1" />
+            {showBeadText && <text y={radius * 0.38} textAnchor="middle" className="pf-chain-code" style={{ fontSize: Math.min(11, radius * 0.77) }}>{amino.code}</text>}
+            {amino.polar ? <circle cy={showBeadText ? -radius * 0.55 : 0} r={radius * 0.13} /> :
+              <path d={`M ${-radius * 0.25} ${showBeadText ? -radius * 0.55 : 0} h ${radius * 0.5}`} stroke="currentColor" />}
+          </g>
+        })}
+      </svg>
+      <div className="pf-zoom" role="group" aria-label="Viewer zoom">
+        <button type="button" className="btn btn--outline" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => adjustZoom(1 / 1.5)}>−</button>
+        <button type="button" className="btn btn--outline" aria-label="Reset view" onClick={() => setCamera(null)}>{Math.round(zoom * 100)}%</button>
+        <button type="button" className="btn btn--outline" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => adjustZoom(1.5)}>+</button>
+      </div>
+    </div>
+    {camera && <small className="pf-secondary pf-pan-hint">Drag the background to pan. Select the zoom percentage to reset the view.</small>}
+    {labels && !showBeadText && <small className="pf-secondary pf-pan-hint">Zoom in for three-letter codes.</small>}
+  </div>
+}
+
+export function ComparisonShapes({ baseline, current }: { baseline: ChainFrame; current: ChainFrame }) {
+  const savedBounds = bounds(baseline.positions)
+  const currentBounds = bounds(current.positions)
+  const scale = Math.min(
+    42,
+    (WIDTH - 70) / Math.max(1, savedBounds.width, currentBounds.width),
+    (HEIGHT - 54) / Math.max(1, savedBounds.height, currentBounds.height),
+  )
+
+  return <div className="pf-comparison-shapes">
+    {([['Baseline', baseline, savedBounds.center], ['Current', current, currentBounds.center]] as const).map(([label, frame, center]) => {
+      const points = chainPoints(frame.positions, { scale, center })
+      return <figure className="pf-comparison-shape" key={label}>
+        <figcaption>
+          <strong>{label}</strong> <span>{frame.exposure === null ? 'No nonpolar residues' : `${Math.round(frame.exposure * 100)}% exposed`}</span>
+          <small>{frame.title} · {frame.sequence.length} residues · {SOLVENTS[frame.solvent]} · Step {frame.step}</small>
+        </figcaption>
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`${label} chain shape at the shared comparison scale`}>
+          <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth="3" />
+          {points.map(({ x, y }, index) =>
+            <circle key={index} cx={x} cy={y} r={Math.min(10, scale * 0.4)} className={RESIDUES[frame.sequence[index]].polar ? 'pf-polar' : 'pf-nonpolar'} />,
+          )}
+        </svg>
+      </figure>
+    })}
+  </div>
+}

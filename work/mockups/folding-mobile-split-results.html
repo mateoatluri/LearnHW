@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Protein Folding Explorer · Controls in viewer, results side by side</title>
+<style>
+  :root {
+    color-scheme: light;
+    --red: #da0016;
+    --dark-red: #ae0012;
+    --ink: #161616;
+    --muted: #4d4d4d;
+    --line: #d8d9d3;
+    --paper: #fff;
+    --wash: #f5f4ef;
+    --water: #f1f7fb;
+    --polar: #91bfeb;
+    --nonpolar: #ffab62;
+    font: 16px/1.3 'Source Sans 3', 'Source Sans Pro', 'Segoe UI', Arial, sans-serif;
+    color: var(--ink);
+    background: var(--wash);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body, h1, h2, p, figure { margin: 0; }
+  button, select, input { font: inherit; }
+  button, select {
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  button { cursor: pointer; font-weight: 650; }
+  button:hover { background: #f7f5ed; border-color: #92938a; }
+  button:active { background: #e9e6dc; }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid #885900;
+    outline-offset: 2px;
+  }
+  ::selection { background: #ffe198; color: var(--ink); }
+  .primary { background: var(--red); border-color: var(--red); color: white; }
+  .primary:hover, .primary:active { background: var(--dark-red); color: white; }
+  strong, output { font-variant-numeric: tabular-nums; }
+  .page {
+    width: min(100%, 960px);
+    min-height: 100svh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: auto;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .heading {
+    border-top: 3px solid var(--red);
+    padding: 7px 0 2px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+  }
+  h1 { font-size: 1.32rem; line-height: 1.12; letter-spacing: -.025em; }
+  .edition { font-size: .75rem; color: var(--muted); }
+  h2 { font-size: 1rem; line-height: 1.15; }
+  .workspace {
+    flex: 1;
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .panel { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
+  .viewer {
+    grid-area: viewer;
+    display: grid;
+    grid-template-rows: auto minmax(104px, 1fr) auto;
+    background: var(--paper);
+  }
+  .viewer-heading, .panel-heading, .view-caption {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .viewer-heading, .panel-heading { padding: 7px 9px; }
+  .viewer-title h2 { font-size: 1.05rem; }
+  .viewer-title p, .view-caption, .unit, .step, .sample, .run-meta { font-size: .75rem; color: var(--muted); }
+  .viewer-title p { margin-top: 3px; }
+  .state { font-size: .75rem; font-weight: 650; white-space: nowrap; }
+  .state::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 4px;
+    background: #a05e00;
+  }
+  .state[data-running="true"]::before { background: #13744e; }
+  .stage {
+    position: relative;
+    min-height: 0;
+    background: var(--water);
+    border-block: 1px solid #d8e5ef;
+    overflow: hidden;
+  }
+  .stage svg { position: absolute; width: 100%; height: 100%; }
+  .stage[data-solvent="nonpolar"] { background: #fff4e8; border-color: #eadccc; }
+  .view-caption { padding: 6px 9px; }
+  .key { display: flex; gap: 9px; }
+  .key > span { display: inline-flex; align-items: center; gap: 4px; }
+  .key > span::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border: 1px solid #376d9c;
+    border-radius: 50%;
+    background: var(--polar);
+  }
+  .key > span:last-child::before {
+    border-color: #8a4807;
+    border-radius: 2px;
+    background: var(--nonpolar);
+  }
+  .graph {
+    grid-area: graph;
+    display: grid;
+    grid-template-rows: auto minmax(75px, 1fr) auto;
+  }
+  .plot { position: relative; min-height: 0; }
+  .plot svg { display: block; position: absolute; width: 100%; height: 100%; overflow: visible; }
+  .plot text { fill: var(--muted); font: 12px 'Segoe UI', Arial, sans-serif; }
+  .reading { display: flex; gap: 5px; align-items: baseline; }
+  .reading output { font-weight: 750; font-size: 1.24rem; line-height: 1; letter-spacing: -.02em; color: var(--dark-red); }
+  .graph footer { padding: 1px 9px 6px; display: flex; justify-content: space-between; }
+  .comparison { grid-area: compare; }
+  .runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+  .run { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 4px; padding: 7px 9px; }
+  .run + .run { border-left: 1px solid var(--line); }
+  .run-label { font-size: .75rem; font-weight: 700; }
+  .run-value { display: block; margin: 1px 0; font-size: 1.12rem; line-height: 1.1; }
+  .current .run-value { color: var(--dark-red); }
+  .run-shape { width: 100%; height: 49px; }
+  .sample { margin: 0 1px; }
+  .transport { grid-area: controls; display: grid; align-items: center; gap: 6px; }
+  .transport button { white-space: nowrap; }
+  .toolbar { grid-template-columns: 1.3fr 1fr .85fr 1fr; padding: 5px; }
+  .dock {
+    grid-template-columns: 1.3fr 1fr 1fr 1fr;
+    padding: 5px;
+    background: #ebeae3;
+    border-color: #cecec3;
+  }
+  .dock button, .toolbar button { padding-inline: 4px; font-size: .875rem; }
+  .dock .primary, .toolbar .primary { font-size: .96rem; }
+  .viewer-actions { display: flex; gap: 5px; }
+  .viewer-actions button { min-width: 48px; font-size: .875rem; }
+  .panel-heading .minor { font-size: .75rem; padding: 0 7px; min-height: 44px; margin-block: -5px; }
+  .minor { color: var(--dark-red); }
+  .extras { grid-area: controls; padding: 5px; grid-template-columns: 1fr 1fr 1fr; }
+  .extras button { font-size: .875rem; padding-inline: 6px; }
+  .bottom .workspace {
+    grid-template-areas: "viewer" "graph" "compare" "controls";
+    grid-template-rows: minmax(184px, 1.35fr) minmax(132px, 1fr) auto auto;
+  }
+  .top .workspace {
+    grid-template-areas: "controls" "viewer" "graph" "compare";
+    grid-template-rows: auto minmax(184px, 1.35fr) minmax(132px, 1fr) auto;
+    gap: 8px;
+  }
+  .top .toolbar { margin-bottom: -9px; z-index: 1; background: #edf4f9; }
+  .top .viewer { padding-top: 1px; }
+  .split .workspace {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-areas: "viewer viewer" "graph compare" "controls controls";
+    grid-template-rows: minmax(175px, 1.45fr) minmax(176px, 1fr) auto;
+  }
+  .split .reading { grid-row: 2; }
+  .split .graph .panel-heading { display: grid; gap: 3px; }
+  .split .graph { grid-template-rows: auto minmax(98px, 1fr) auto; }
+  .split .comparison { display: grid; grid-template-rows: auto 1fr; }
+  .split .runs { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  .split .run + .run { border-left: 0; border-top: 1px solid var(--line); }
+  .split .run { grid-template-columns: minmax(0, 1fr) minmax(0, 53px); }
+  .split .run-shape { height: 42px; }
+  .split .run-meta { font-size: .71rem; }
+  .settings {
+    inset: auto max(10px, env(safe-area-inset-right)) max(65px, calc(env(safe-area-inset-bottom) + 58px)) auto;
+    margin: 0;
+    width: min(340px, calc(100% - 20px));
+    max-height: min(80dvh, 440px);
+    overflow: auto;
+    padding: 12px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid #97978b;
+    border-top: 3px solid var(--red);
+  }
+  .top .settings, .split .settings { inset: max(107px, calc(env(safe-area-inset-top) + 100px)) max(10px, env(safe-area-inset-right)) auto auto; }
+  .settings-head, .settings-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .settings-head, .settings-row:not(:last-child) { margin-bottom: 8px; }
+  .settings-row label { display: flex; gap: 6px; align-items: center; min-height: 44px; font-size: .875rem; }
+  .settings-row select { max-width: 70%; font-size: .875rem; }
+  .settings input { accent-color: var(--red); }
+  .history { display: grid; gap: 3px; font-size: .875rem; margin: 6px 0 10px; }
+  .history input { width: 100%; min-height: 30px; margin: 0; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (max-width: 360px) {
+    .page { padding-inline: max(7px, env(safe-area-inset-left)) max(7px, env(safe-area-inset-right)); }
+    .run { grid-template-columns: minmax(0, 1fr) 51px; }
+    .split .run { grid-template-columns: minmax(0, 1fr) 42px; }
+    .viewer-actions button { min-width: 43px; padding-inline: 5px; }
+  }
+  @media (orientation: portrait) and (max-height: 620px) {
+    .page { gap: 6px; padding-top: max(7px, env(safe-area-inset-top)); }
+    .heading { align-items: baseline; gap: 3px 10px; padding-top: 5px; }
+    h1 { font-size: 1.15rem; }
+    .edition { font-size: .72rem; }
+    .bottom .workspace, .top .workspace, .split .workspace { gap: 6px; }
+    .bottom .workspace { grid-template-rows: minmax(143px, 1.25fr) minmax(107px, 1fr) auto auto; }
+    .top .workspace { grid-template-rows: auto minmax(143px, 1.25fr) minmax(107px, 1fr) auto; }
+    .top .toolbar { margin-bottom: -7px; }
+    .split .workspace { grid-template-rows: minmax(159px, 1.25fr) minmax(165px, 1fr) auto; }
+    .viewer { grid-template-rows: auto minmax(78px, 1fr) auto; }
+    .graph { grid-template-rows: auto minmax(58px, 1fr) auto; }
+    .split .graph { grid-template-rows: auto minmax(84px, 1fr) auto; }
+    .run { padding-block: 5px; }
+    .run-shape { height: 43px; }
+  }
+  @media (min-width: 700px) {
+    .page { padding: 18px; gap: 12px; min-height: min(840px, 100dvh); }
+    h1 { font-size: 1.85rem; }
+    .heading { padding: 12px 0 5px; }
+    .edition, .sample { font-size: .875rem; }
+    .workspace { gap: 12px; }
+    .bottom .workspace, .top .workspace {
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      grid-template-areas: "viewer graph" "viewer compare" "controls controls";
+      grid-template-rows: minmax(185px, 1fr) auto auto;
+      gap: 12px;
+    }
+    .top .workspace {
+      grid-template-areas: "controls graph" "viewer graph" "viewer compare";
+      grid-template-rows: auto minmax(185px, 1fr) auto;
+    }
+    .top .toolbar { margin-bottom: -13px; }
+    .split .workspace {
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      grid-template-areas: "viewer viewer" "graph compare" "controls controls";
+      grid-template-rows: minmax(245px, 1.2fr) minmax(163px, .8fr) auto;
+    }
+    .split .graph .panel-heading { display: flex; }
+    .split .runs { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    .split .run + .run { border-left: 1px solid var(--line); border-top: 0; }
+    .run, .split .run { grid-template-columns: minmax(0, 1fr) minmax(44px, 75px); }
+    .viewer-heading, .panel-heading, .view-caption { padding-inline: 12px; }
+    .settings, .top .settings, .split .settings { right: max(16px, calc((100vw - 924px) / 2)); }
+  }
+  @media (orientation: landscape) and (max-height: 510px) {
+    .page { padding-top: max(4px, env(safe-area-inset-top)); gap: 5px; }
+    .heading { padding: 4px 0 0; }
+    h1 { font-size: 1.18rem; }
+    .bottom .workspace, .top .workspace, .split .workspace {
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+      grid-template-areas: "viewer graph" "viewer compare" "controls controls";
+      grid-template-rows: minmax(118px, 1fr) auto auto;
+      gap: 5px;
+    }
+    .top .workspace {
+      grid-template-areas: "controls graph" "viewer graph" "viewer compare";
+      grid-template-rows: auto minmax(67px, 1fr) auto;
+    }
+    .top .toolbar { margin-bottom: -6px; }
+    .split .workspace {
+      grid-template-areas: "viewer graph" "viewer compare" "controls compare";
+    }
+    .split .graph .panel-heading { display: flex; }
+    .split .runs { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+    .split .run + .run { border-left: 1px solid var(--line); border-top: 0; }
+    .viewer { grid-template-rows: auto minmax(75px, 1fr) auto; }
+    .settings, .top .settings, .split .settings {
+      inset: auto max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) auto;
+    }
+  }
+</style>
+</head>
+<body class="split">
+<main class="page">
+  <header class="heading">
+    <h1>Protein Folding Explorer</h1>
+    <p class="edition">Controls in viewer, results side by side</p>
+  </header>
+
+  <div class="workspace">
+    <section class="panel viewer" aria-labelledby="viewer-title">
+      <header class="viewer-heading">
+        <div class="viewer-title">
+          <h2 id="viewer-title">Chicken villin HP36</h2>
+          <p><span id="status" class="state" data-running="true">Running</span> · 36 residues</p>
+        </div>
+        <div class="viewer-actions"><button type="button" class="primary" data-action="play">Pause</button><button type="button" popovertarget="settings">Settings</button></div>
+      </header>
+      <div class="stage" data-solvent="water">
+        <svg id="chain" viewBox="22 14 268 137" role="img" aria-label="Animated amino acid chain"></svg>
+      </div>
+      <footer class="view-caption">
+        <div class="key" aria-label="Residue key"><span>Polar</span><span>Nonpolar</span></div>
+        <span class="step" id="solvent-text">Water</span>
+      </footer>
+    </section>
+    <section class="panel graph" aria-labelledby="energy-title">
+      <header class="panel-heading">
+        <h2 id="energy-title">Internal energy</h2>
+        <div class="reading"><output id="energy" aria-live="off"></output></div>
+      </header>
+      <figure class="plot"><svg id="plot" role="img" aria-label="Internal energy in model units by step"></svg></figure>
+      <footer><span class="unit">Model units</span><span id="step" class="step">Step 780</span></footer>
+    </section>
+    <section class="panel comparison" aria-labelledby="compare-title">
+      <header class="panel-heading"><h2 id="compare-title">Compare runs</h2></header>
+      <div class="runs">
+        <div class="run">
+          <div><p class="run-label">Baseline</p><strong class="run-value" id="baseline-energy"></strong>
+            <p class="run-meta" id="baseline-exposure"></p></div>
+          <svg class="run-shape" id="baseline-shape" viewBox="22 14 268 137" role="img" aria-label="Saved baseline chain"></svg>
+        </div>
+        <div class="run current">
+          <div><p class="run-label">Current</p><strong class="run-value" id="current-energy"></strong>
+            <p class="run-meta" id="current-exposure"></p></div>
+          <svg class="run-shape" id="current-shape" viewBox="22 14 268 137" role="img" aria-label="Current chain at the same scale as the baseline"></svg>
+        </div>
+      </div>
+    </section>
+    <div class="panel transport extras" role="group" aria-label="Playback controls"><button type="button" class="" data-action="rewind">Rewind</button><button type="button" class="" data-action="replay">Replay</button><button type="button" class="minor" data-action="save">Replace</button></div>
+  </div>
+
+  <p class="sample">Interactive mockup · Illustrative shapes and values</p>
+</main>
+
+<section class="settings" id="settings" popover aria-labelledby="settings-heading">
+  <header class="settings-head">
+    <h2 id="settings-heading">Run controls</h2>
+    <button type="button" popovertarget="settings" popovertargetaction="hide">Done</button>
+  </header>
+  <div class="settings-row">
+    <label for="solvent">Solvent</label>
+    <select id="solvent"><option value="water">Water</option><option value="nonpolar">Nonpolar model solvent</option></select>
+  </div>
+  <div class="settings-row">
+    <label for="speed">Speed</label>
+    <select id="speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+  </div>
+  <div class="settings-row">
+    <label><input type="checkbox" id="labels" checked> 3-letter labels</label>
+    <button type="button" data-action="rewind">Rewind 300</button>
+  </div>
+  <label class="history" for="history">Run history
+    <input type="range" id="history" min="0" max="1200" step="15" value="780">
+  </label>
+  <div class="settings-row">
+    <button type="button" data-action="restart">Restart</button>
+    <button type="button" data-action="replay">Replay run</button>
+  </div>
+  <div class="settings-row">
+    <button type="button" data-action="save">Replace baseline</button>
+    <button type="button" data-action="clear">Clear baseline</button>
+  </div>
+</section>
+<p id="feedback" class="visually-hidden" role="status"></p>
+
+<script>
+  const get = selector => document.querySelector(selector)
+  const all = selector => [...document.querySelectorAll(selector)]
+  const sampleStep = 15
+  const limit = 24000
+  const sequence = 'MLSDEDFKAVFGMTRSAFANLPLWKQQNLKKEKGLF'
+  const names = {
+    A: 'Ala', D: 'Asp', E: 'Glu', F: 'Phe', G: 'Gly', K: 'Lys',
+    L: 'Leu', M: 'Met', N: 'Asn', P: 'Pro', Q: 'Gln', R: 'Arg',
+    S: 'Ser', T: 'Thr', V: 'Val', W: 'Trp',
+  }
+  const nonpolar = 'AFGLMPVW'
+  const coordinates = [
+    [39, 91], [53, 77], [72, 70], [91, 75], [108, 86], [117, 104],
+    [114, 123], [99, 137], [81, 133], [68, 119], [74, 101], [92, 98],
+    [116, 82], [130, 66], [146, 56], [165, 55], [185, 61], [201, 74],
+    [210, 91], [209, 111], [193, 123], [173, 122], [157, 108], [157, 89],
+    [174, 81], [192, 93], [203, 111], [221, 121], [242, 121], [260, 112],
+    [273, 95], [271, 76], [257, 61], [238, 57], [222, 44], [217, 26],
+  ]
+  const stage = get('.stage')
+  const mainChain = get('#chain')
+  const chart = get('#plot')
+  const baselineShape = get('#baseline-shape')
+  const currentShape = get('#current-shape')
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const model = {
+    step: 780,
+    end: 780,
+    running: !reducedMotion,
+    replaying: false,
+    speed: 1,
+    labels: true,
+    changes: [{ step: 0, solvent: 'water' }],
+    baseline: { step: 480, energy: 19.8, exposure: 54, phase: 1.7 },
+  }
+
+  function solventAt(step) {
+    return model.changes.findLast(change => change.step <= step)?.solvent ?? 'water'
+  }
+
+  function energyAt(step) {
+    const phase = step / 45
+    const decay = Math.exp(-step / 780)
+    const movement = Math.sin(phase) * 1.5 + Math.cos(phase * 2.8) * .63
+    return 8.2 + 22 * decay + movement + (solventAt(step) === 'water' ? 0 : 2.1)
+  }
+
+  function exposureAt(step) {
+    return Math.round(39 + 30 * Math.exp(-step / 650) + 3 * Math.sin(step / 300))
+  }
+
+  function pointsAt(step, phaseOffset = 0) {
+    const phase = step / 105 + phaseOffset
+    return coordinates.map(([x, y], i) => [
+      x + Math.sin(phase + i / 3.5) * (3 + i % 4),
+      y + Math.cos(phase * .8 + i / 3) * (3 + i % 3),
+    ])
+  }
+
+  function chain(svg, step, labels, phaseOffset = 0) {
+    const points = pointsAt(step, phaseOffset)
+    const radius = labels ? 8.5 : 5.3
+    svg.innerHTML = '<polyline fill="none" stroke="#4e5b63" stroke-width="1.8" stroke-linejoin="round" points="' +
+      points.map(point => point.join(',')).join(' ') + '"/>' + points.map(([x, y], index) => {
+        const amino = sequence[index]
+        const np = nonpolar.includes(amino)
+        const bead = np
+          ? '<rect x="' + -radius + '" y="' + -radius + '" width="' + radius * 2 + '" height="' + radius * 2 +
+            '" rx="3" fill="#ffab62" stroke="#8a4807"/>'
+          : '<circle r="' + radius + '" fill="#91bfeb" stroke="#376d9c"/>'
+        const text = labels
+          ? '<text text-anchor="middle" dominant-baseline="central" fill="#111" font-size="6.7" font-weight="700">' + names[amino] + '</text>'
+          : ''
+        return '<g transform="translate(' + x + ' ' + y + ')">' + bead + text + '</g>'
+      }).join('')
+  }
+
+  function drawGraph() {
+    const { width, height } = chart.getBoundingClientRect()
+    if (!width || !height) return
+    const left = 28
+    const top = 11
+    const right = width - 10
+    const bottom = height - 18
+    const end = Math.max(900, model.end)
+    const start = Math.max(0, end - 2400)
+    const stepX = step => left + ((step - start) / (end - start)) * (right - left)
+    const energyY = energy => bottom - energy / 34 * (bottom - top)
+    const xLabel = (step, anchor) => '<text x="' + stepX(step) + '" y="' + (height - 2) + '" text-anchor="' +
+      anchor + '">' + step.toLocaleString('en-US') + '</text>'
+    const axes = [0, 15, 30].map(value => '<g><text x="23" y="' + energyY(value) +
+      '" text-anchor="end" dominant-baseline="middle">' + value + '</text><line x1="' + left +
+      '" x2="' + right + '" y1="' + energyY(value) + '" y2="' + energyY(value) +
+      '" stroke="#d8d9d3" stroke-dasharray="3 3"/></g>').join('')
+    const points = []
+    for (let step = start; step <= model.end; step += sampleStep) {
+      points.push(stepX(step) + ',' + energyY(energyAt(step)))
+    }
+    const cursor = model.step >= start
+      ? '<circle cx="' + stepX(model.step) + '" cy="' + energyY(energyAt(model.step)) + '" r="4" fill="#da0016" stroke="white" stroke-width="1.5"/>'
+      : ''
+    const changes = model.changes.filter(change => change.step > start && change.step <= model.end)
+      .map(change => '<line x1="' + stepX(change.step) + '" x2="' + stepX(change.step) +
+        '" y1="' + top + '" y2="' + bottom + '" stroke="#397bb4" stroke-dasharray="3 3"><title>Solvent change at step ' +
+        change.step + '</title></line>').join('')
+    chart.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
+    chart.innerHTML = axes + xLabel(start, 'start') + xLabel(end, 'end') + changes +
+      '<polyline fill="none" stroke="#da0016" stroke-width="2" stroke-linejoin="round" points="' +
+      points.join(' ') + '"/>' + cursor
+  }
+
+  function render() {
+    const value = energyAt(model.step).toFixed(2)
+    const solvent = solventAt(model.step)
+    const baseline = model.baseline
+    get('#energy').textContent = value
+    get('#current-energy').textContent = value
+    get('#current-exposure').textContent = exposureAt(model.step) + '% exposed'
+    get('#step').textContent = 'Step ' + model.step.toLocaleString('en-US')
+    get('#status').textContent = model.running ? 'Running' : 'Paused'
+    get('#status').dataset.running = model.running
+    get('#solvent-text').textContent = solvent === 'water' ? 'Water' : 'Nonpolar solvent'
+    get('#solvent').value = solvent
+    stage.dataset.solvent = solvent
+    get('#history').max = model.end
+    get('#history').value = model.step
+    get('#baseline-energy').textContent = baseline ? baseline.energy.toFixed(2) : 'None saved'
+    get('#baseline-exposure').textContent = baseline ? baseline.exposure + '% exposed' : ''
+    all('[data-action="play"]').forEach(button => { button.textContent = model.running ? 'Pause' : 'Play' })
+    all('[data-action="save"]').forEach(button => {
+      button.textContent = baseline ? (button.classList.contains('minor') ? 'Replace' : 'Replace baseline')
+        : (button.classList.contains('minor') ? 'Save' : 'Save baseline')
+      button.setAttribute('aria-label', baseline ? 'Replace baseline' : 'Save baseline')
+    })
+    chain(mainChain, model.step, model.labels)
+    chain(currentShape, model.step, false)
+    if (baseline) chain(baselineShape, baseline.step, false, baseline.phase)
+    else baselineShape.replaceChildren()
+    drawGraph()
+  }
+
+  const actions = {
+    play() { model.running = !model.running },
+    rewind() {
+      model.running = false
+      model.step = Math.max(0, model.step - 300)
+    },
+    restart() {
+      model.running = false
+      model.replaying = false
+      model.step = 0
+      model.end = 0
+      model.changes = [{ step: 0, solvent: solventAt(0) }]
+      if (get('#settings').matches(':popover-open')) get('#settings').hidePopover()
+    },
+    replay() {
+      model.replaying = true
+      model.running = model.end > 0
+      model.step = 0
+      if (get('#settings').matches(':popover-open')) get('#settings').hidePopover()
+    },
+    save() {
+      model.baseline = { step: model.step, energy: energyAt(model.step), exposure: exposureAt(model.step), phase: 0 }
+      get('#feedback').textContent = 'Baseline saved at step ' + model.step
+    },
+    clear() {
+      model.baseline = null
+      get('#feedback').textContent = 'Baseline cleared'
+    },
+  }
+
+  document.addEventListener('click', event => {
+    const action = event.target.closest('[data-action]')?.dataset.action
+    if (action) {
+      actions[action]()
+      render()
+    }
+  })
+  get('#solvent').addEventListener('change', event => {
+    model.changes = model.changes.filter(change => change.step < model.step)
+    model.changes.push({ step: model.step, solvent: event.target.value })
+    model.end = model.step
+    model.replaying = false
+    render()
+  })
+  get('#labels').addEventListener('change', event => {
+    model.labels = event.target.checked
+    render()
+  })
+  get('#speed').addEventListener('change', event => { model.speed = Number(event.target.value) })
+  get('#history').addEventListener('input', event => {
+    model.running = false
+    model.step = Number(event.target.value)
+    render()
+  })
+
+  let progress = 0
+  setInterval(() => {
+    if (!model.running) return
+    progress += model.speed
+    if (progress < 1) return
+    const advance = Math.floor(progress) * sampleStep
+    progress %= 1
+    const end = model.replaying ? model.end : limit
+    model.step = Math.min(end, model.step + advance)
+    model.end = Math.max(model.end, model.step)
+    if (model.step >= end) {
+      model.running = false
+      model.replaying = false
+    }
+    render()
+  }, 145)
+
+  new ResizeObserver(drawGraph).observe(chart)
+  render()
+</script>
+</body>
+</html>
