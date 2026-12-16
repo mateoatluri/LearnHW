@@ -41,15 +41,17 @@ export default function ProteinFoldingExplorer() {
   const resumeAfterDrag = useRef(false)
   const gestureNumber = useRef(0)
   const activeGesture = useRef<number | undefined>(undefined)
-  const editButton = useRef<HTMLButtonElement>(null)
-  const settingsSummary = useRef<HTMLElement>(null)
+  const settingsButton = useRef<HTMLButtonElement>(null)
   const simulation = useSimulation(DEFAULT_SEQUENCE)
   const { snapshot, running, error } = simulation
   const solvent = snapshot?.solvent ?? environment
   const title = preset === 'custom' ? 'Sandbox variant' : PRESETS[preset].title
 
   function frameFrom(state: Snapshot): ChainFrame {
-    return { sequence, title, positions: state.positions, solvent: state.solvent, exposure: state.energy.nonpolarExposure, step: state.step }
+    return {
+      sequence, title, positions: state.positions, solvent: state.solvent, step: state.step,
+      exposure: state.energy.nonpolarExposure, internalEnergy: state.energy.internal,
+    }
   }
 
   function preserveEndpoint() {
@@ -78,7 +80,7 @@ export default function ProteinFoldingExplorer() {
 
   function closeEditor() {
     setEditor(false)
-    requestAnimationFrame(() => (narrow ? settingsSummary.current : editButton.current)?.focus())
+    requestAnimationFrame(() => settingsButton.current?.focus())
   }
 
   function choosePreset(next: Exclude<Preset, 'custom'>) {
@@ -151,17 +153,27 @@ export default function ProteinFoldingExplorer() {
         onClick={() => changeMode(value)}>{value === 'teaching' ? 'Teaching' : 'Sandbox'}</button>,
     )}
   </div>
+  const presetControl = <>
+    <label className="label" htmlFor="pf-preset">Preset sequence</label>
+    <select className="select" id="pf-preset" value={preset} disabled={started || !snapshot}
+      onChange={event => choosePreset(event.target.value as Exclude<Preset, 'custom'>)}>
+      {preset === 'custom' && <option value="custom">Sandbox variant · {sequence.length} residues</option>}
+      {(Object.keys(PRESETS) as Exclude<Preset, 'custom'>[]).map(key =>
+        <option key={key} value={key}>{PRESETS[key].title} · {PRESETS[key].sequence.length} residues</option>,
+      )}
+    </select>
+  </>
+  const sequenceTools = <>
+    <button className="btn btn--outline btn--block" disabled={started || !snapshot}
+      aria-current={editor ? 'page' : undefined} aria-describedby={started ? 'pf-edit-hint' : undefined}
+      onClick={openEditor}>Edit sequence</button>
+    {started && <small className="pf-secondary" id="pf-edit-hint">Restart to edit sequence.</small>}
+    <label className="pf-check"><input type="checkbox" checked={labels} onChange={event => setLabels(event.target.checked)} />Show three-letter codes</label>
+  </>
   const controls = <>
     <section className="panel pf-sidebar" aria-label="Experiment controls">
       {narrow ? modeControl : <h2 className="h5 eyebrow">Controls</h2>}
-      <label className="label" htmlFor="pf-preset">Preset sequence</label>
-      <select className="select" id="pf-preset" value={preset} disabled={started || !snapshot}
-        onChange={event => choosePreset(event.target.value as Exclude<Preset, 'custom'>)}>
-        {preset === 'custom' && <option value="custom">Sandbox variant · {sequence.length} residues</option>}
-        {(Object.keys(PRESETS) as Exclude<Preset, 'custom'>[]).map(key =>
-          <option key={key} value={key}>{PRESETS[key].title} · {PRESETS[key].sequence.length} residues</option>,
-        )}
-      </select>
+      {presetControl}
       <div className="pf-sidebar-group">
         <span className="label" id="pf-solvent-label">Solvent</span>
         <div className="pf-solvent" role="group" aria-labelledby="pf-solvent-label">
@@ -174,20 +186,16 @@ export default function ProteinFoldingExplorer() {
         </div>
       </div>
       <div className="divider" />
-      <button ref={editButton} className="btn btn--outline btn--block" disabled={started || !snapshot}
-        aria-current={editor ? 'page' : undefined} aria-describedby={started ? 'pf-edit-hint' : undefined}
-        onClick={openEditor}>Edit sequence</button>
-      {started && <small className="pf-secondary" id="pf-edit-hint">Restart to edit sequence.</small>}
-      <label className="pf-check"><input type="checkbox" checked={labels} onChange={event => setLabels(event.target.checked)} />Show three-letter codes</label>
+      {sequenceTools}
     </section>
     <Legend />
   </>
   const mobileSettings = narrow && <details className="pf-mobile-settings">
-    <summary ref={settingsSummary}>Experiment settings</summary>
+    <summary>Experiment settings</summary>
     {controls}
   </details>
 
-  return <main className="page pf-page">
+  return <main className={`page pf-page${editor ? '' : ' pf-workbench-page'}`}>
     <div className="container container--wide">
       <nav className="pf-crumbs" aria-label="Breadcrumb">
         <Link className="link" to="/">Home</Link><span aria-hidden="true">/</span>
@@ -199,14 +207,15 @@ export default function ProteinFoldingExplorer() {
           <p className="pf-intro">Build a chain and see how the surrounding liquid changes its shape.</p></div>
         {!narrow && modeControl}
       </div>
-      <WidgetShell controls={narrow ? null : controls}>
+      <WidgetShell className={editor ? undefined : 'pf-workbench-shell'} controls={editor && !narrow ? controls : null}>
         {editor ? <>
           <SequenceEditor key={editorVersion} sequence={sequence} title={title} onChange={changeSequence} onBack={closeEditor} />
           {mobileSettings}
         </>
           : snapshot ? <Simulation key={sequence.length} sequence={sequence} snapshot={snapshot} title={title}
             running={running} started={started} labels={labels} selected={inspected} error={error}
-            settings={mobileSettings} baseline={baseline}
+            narrow={narrow} settingsButton={settingsButton} baseline={baseline}
+            settings={<>{narrow && modeControl}{presetControl}{sequenceTools}</>} onSolvent={changeSolvent}
             onSaveBaseline={() => setBaseline(frameFrom(snapshot))} onClearBaseline={() => setBaseline(null)}
             speed={simulation.speed} onSpeed={simulation.setSpeed}
             onInspect={setInspected} onDragStart={startDrag} onDragEnd={endDrag} onMove={move}

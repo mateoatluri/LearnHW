@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { MetricsDisplay } from '../../../components/widget'
 import { MAX_STEPS } from './experiment'
 import type { Snapshot } from './experiment'
-import type { Point } from './model'
+import { SOLVENTS } from './model'
+import type { Point, Solvent } from './model'
 import { RESIDUES } from './residues'
 import type { Residue } from './residues'
 import { ResidueMark } from './SequenceEditor'
@@ -21,7 +22,10 @@ interface Props {
   speed: number
   error: string | null
   baseline: ChainFrame | null
-  settings?: ReactNode
+  narrow: boolean
+  settings: ReactNode
+  settingsButton: RefObject<HTMLButtonElement | null>
+  onSolvent: (solvent: Solvent) => void
   onSaveBaseline: () => void
   onClearBaseline: () => void
   onInspect: (index: number | null) => void
@@ -73,6 +77,18 @@ function Inspector({ code, index, onClose, heading }: {
 
 function Energy({ snapshot }: { snapshot: Snapshot }) {
   const [quantity, setQuantity] = useState<'internal' | 'effective'>('internal')
+  const chart = useRef<SVGSVGElement>(null)
+  const [{ width, height }, setChartSize] = useState({ width: 314, height: 125 })
+  useEffect(() => {
+    if (!chart.current) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setChartSize({ width, height })
+    })
+    observer.observe(chart.current)
+    return () => observer.disconnect()
+  }, [])
+
   const { energy, history, end, step, solvent } = snapshot
   const value = energy[quantity]
   const current = { ...energy, step, solventId: solvent }
@@ -82,8 +98,13 @@ function Energy({ snapshot }: { snapshot: Snapshot }) {
   const max = Math.max(...values)
   const midpoint = (min + max) / 2
   const halfRange = Math.max(0.25, (max - min) * 0.6)
-  const x = (time: number) => 60 + Math.min(1, time / Math.max(end, 30)) * 242
-  const y = (value: number) => 74 - (value - midpoint) / halfRange * 60
+  const left = 51
+  const right = Math.max(left + 1, width - 8)
+  const top = 10
+  const bottom = Math.max(top + 1, height - 19)
+  const lastStep = Math.max(end, 30)
+  const x = (time: number) => left + Math.min(1, time / lastStep) * (right - left)
+  const y = (value: number) => (top + bottom) / 2 - (value - midpoint) / halfRange * (bottom - top) / 2
   const path = plotted.map((sample, index) => {
     const previous = plotted[index - 1]
     const kind = previous?.solventId === sample.solventId ? 'L' : 'M'
@@ -101,40 +122,49 @@ function Energy({ snapshot }: { snapshot: Snapshot }) {
     { label: 'Internal potential', value: energy.internal.toFixed(2) },
     { label: 'Effective model', value: energy.effective.toFixed(2) },
   ]
-  return <div className="pf-energy">
-    <div><h3 className="h6">Energy</h3><MetricsDisplay metrics={metrics} />
+  return <section className="panel pf-primary pf-energy" aria-labelledby="pf-energy-title">
+    <div className="pf-section-head">
+      <h2 className="h5" id="pf-energy-title">Energy history</h2>
+      <select className="select pf-energy-select" aria-label="Energy quantity" value={quantity}
+        onChange={event => setQuantity(event.target.value === 'effective' ? 'effective' : 'internal')}>
+        <option value="internal">Internal potential</option><option value="effective">Effective model</option>
+      </select>
+    </div>
+    <MetricsDisplay metrics={metrics} />
+    <svg ref={chart} className="pf-energy-chart" viewBox={`0 0 ${width} ${height}`} role="img"
+      aria-label={`${quantity === 'internal' ? 'Internal potential' : 'Effective model'} energy in model units by step, with intervention markers`}>
+      {[midpoint + halfRange, midpoint, midpoint - halfRange].map(tick =>
+        <g key={tick}>
+          <text x={left - 6} y={y(tick)} textAnchor="end" dominantBaseline="middle">{tick.toFixed(2)}</text>
+          <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} stroke="var(--hw-border)" strokeDasharray="3 3" />
+        </g>,
+      )}
+      {markers.flatMap(sample => sample.markers.map((marker, i) => {
+        const markerX = x(sample.step) + (sample.markers.length > 1 ? (i - 0.5) * 4 : 0)
+        return <line key={`${sample.step}-${marker}`} x1={markerX} x2={markerX} y1={top} y2={bottom}
+          stroke={marker === 'Solvent' ? 'var(--hw-secondary-blue)' : 'var(--hw-gold)'} strokeDasharray="2 3"><title>{marker} at step {sample.step}</title></line>
+      }))}
+      <path d={path} stroke="var(--hw-red)" fill="none" strokeWidth="2" />
+      <circle cx={x(step)} cy={y(value)} r="3" fill="var(--hw-red)" />
+      <text x={left} y={height - 3}>0</text>
+      <text x={right} y={height - 3} textAnchor="end">{lastStep.toLocaleString()}</text>
+    </svg>
+    <div className="pf-energy-caption pf-secondary">
+      <small>Model energy units</small>
+      <small>{atMarker ? `${atMarker} at this step · ` : ''}Step · Gold: move · Blue: solvent change</small>
+    </div>
+    <details className="pf-energy-details">
+      <summary>About energy</summary>
       <div className="pf-energy-track" aria-hidden="true"><span style={{ left: value < 0 ? `${50 - percent}%` : '50%', width: `${percent}%` }} /></div>
-      <small className="pf-secondary">Model energy units
-        {segmentStart && step > segmentStart.step && <> · Change since step {segmentStart.step}: {(value - segmentStart[quantity]).toFixed(2)}</>}
-      </small>
+      {segmentStart && step > segmentStart.step && <small className="pf-secondary">
+        Change since step {segmentStart.step} in {quantity === 'internal' ? 'internal potential' : 'effective model'} energy: {(value - segmentStart[quantity]).toFixed(2)}
+      </small>}
       <dl className="pf-energy-terms">
         <dt>Internal potential</dt><dd>The energy from stretching bonds, bending the chain, and crowding residues.</dd>
         <dt>Effective model</dt><dd>Internal energy plus the effect of contacts between residues in the chosen solvent.</dd>
       </dl>
-    </div>
-    <div><div className="pf-section-head"><h3 className="h6">Energy history</h3>
-      <select className="select pf-energy-select" aria-label="Energy quantity" value={quantity}
-        onChange={event => setQuantity(event.target.value === 'effective' ? 'effective' : 'internal')}>
-        <option value="internal">Internal potential</option><option value="effective">Effective model</option>
-      </select></div>
-      <svg className="pf-energy-chart" viewBox="0 0 314 148" role="img" aria-label="Energy history in model energy units by model step, with intervention markers">
-        {[midpoint + halfRange, midpoint, midpoint - halfRange].map(tick =>
-          <g key={tick}>
-            <text x="54" y={y(tick)} textAnchor="end" dominantBaseline="middle">{tick.toFixed(2)}</text>
-            <line x1="60" x2="302" y1={y(tick)} y2={y(tick)} stroke="var(--hw-border)" strokeDasharray="3 3" />
-          </g>,
-        )}
-        {markers.flatMap(sample => sample.markers.map((marker, i) => {
-          const markerX = x(sample.step) + (sample.markers.length > 1 ? (i - 0.5) * 4 : 0)
-          return <line key={`${sample.step}-${marker}`} x1={markerX} x2={markerX} y1="14" y2="134"
-            stroke={marker === 'Solvent' ? 'var(--hw-secondary-blue)' : 'var(--hw-gold)'} strokeDasharray="2 3"><title>{marker} at step {sample.step}</title></line>
-        }))}
-        <path d={path} stroke="var(--hw-red)" fill="none" strokeWidth="2" />
-        <circle cx={x(step)} cy={y(value)} r="3" fill="var(--hw-red)" />
-      </svg>
-      <small className="pf-secondary">{atMarker ? `${atMarker} at this step · ` : ''}Gold: move · Blue: solvent change</small>
-    </div>
-  </div>
+    </details>
+  </section>
 }
 
 function exposureText(value: number | null) {
@@ -142,15 +172,16 @@ function exposureText(value: number | null) {
 }
 
 export default function Simulation(props: Props) {
-  const { sequence, title, snapshot, running, started, labels, selected, speed, error, baseline, settings } = props
+  const { sequence, title, snapshot, running, started, labels, selected, speed, error, baseline, settings, narrow } = props
   const { positions, step, end, solvent, energy, history } = snapshot
   const [target, setTarget] = useState(0)
   const inspectButton = useRef<HTMLButtonElement>(null)
-  const saveBaselineButton = useRef<HTMLButtonElement>(null)
+  const residueTools = useRef<HTMLDetailsElement>(null)
+  const settingsDone = useRef<HTMLButtonElement>(null)
   const inspectorHeading = useRef<HTMLHeadingElement>(null)
   const status = running ? 'Running' : step >= MAX_STEPS ? 'History limit reached' : started ? 'Paused' : 'Ready'
   const activeInspector = selected !== null && !running
-  const current = { sequence, title, positions, solvent, exposure: energy.nonpolarExposure, step }
+  const current = { sequence, title, positions, solvent, exposure: energy.nonpolarExposure, internalEnergy: energy.internal, step }
   const initialExposure = history[0]?.nonpolarExposure ?? energy.nonpolarExposure
 
   function inspect(index: number) {
@@ -161,7 +192,8 @@ export default function Simulation(props: Props) {
 
   function closeInspector() {
     props.onInspect(null)
-    inspectButton.current?.focus()
+    if (residueTools.current) residueTools.current.open = true
+    requestAnimationFrame(() => inspectButton.current?.focus())
   }
 
   function nudge(x: number, y: number) {
@@ -172,89 +204,106 @@ export default function Simulation(props: Props) {
   const inspector = activeInspector && <Inspector code={sequence[selected]} index={selected}
     onClose={closeInspector} heading={inspectorHeading} />
 
-  return <div className={`pf-simulation-grid ${inspector && !settings ? 'pf-inspection-open' : ''}`}
-    onKeyDown={event => { if (event.key === 'Escape' && activeInspector) closeInspector() }}>
-    <section className="panel pf-primary pf-simulation" aria-labelledby="pf-simulation-title">
-      <div className="pf-section-head"><h2 className="h4" id="pf-simulation-title">{title}</h2>
-        <span className="pf-status" role="status">{status} · {sequence.length} residues</span></div>
-      <ChainViewer sequence={sequence} positions={positions} solvent={solvent} labels={labels} selected={selected}
-        running={running} canMove={!error} onInspect={inspect}
-        onDragStart={props.onDragStart} onDragEnd={props.onDragEnd} onMove={props.onMove} />
-      <div className="pf-playback">
-        <button className="btn" disabled={Boolean(error) || step >= MAX_STEPS} onClick={props.onPlay}>{running ? 'Pause' : step ? '▶ Resume' : '▶ Play'}</button>
-        <button className="btn btn--outline" disabled={!step || Boolean(error)} onClick={() => props.onSeek(step - 300)}>Rewind</button>
-        <button className="btn btn--outline" onClick={props.onRestart} aria-describedby="pf-reset-note">Restart</button>
+  const toolbar = <section className="panel pf-control-bar" aria-label="Simulation controls">
+    <div className="pf-playback" role="group" aria-label="Playback">
+      <button className="btn pf-play" disabled={Boolean(error) || step >= MAX_STEPS} onClick={props.onPlay}>{running ? 'Pause' : step ? '▶ Resume' : '▶ Play'}</button>
+      <button className="btn btn--outline" disabled={!step || Boolean(error)} onClick={() => props.onSeek(step - 300)}>Rewind</button>
+      <button className="btn btn--outline" onClick={props.onRestart} aria-describedby="pf-reset-note">Restart</button>
+    </div>
+    <label className="pf-time-control"><span>Run history</span>
+      <input className="range" type="range" min={0} max={Math.max(end, 1)} value={step} disabled={!end || Boolean(error)}
+        aria-valuetext={`Step ${step}`} aria-describedby={step < end ? 'pf-branch-note' : undefined}
+        onChange={event => props.onSeek(Number(event.target.value))} />
+      <span aria-hidden="true">{step.toLocaleString()}</span>
+    </label>
+    <label className="pf-speed">Speed <select className="select" value={speed} onChange={event => props.onSpeed(Number(event.target.value))}>
+      <option value={0.5}>½×</option><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
+    </select></label>
+    <label className="pf-solvent-control">Solvent <select className="select" value={solvent} disabled={Boolean(error)}
+      aria-describedby={step < end ? 'pf-branch-note' : undefined}
+      onChange={event => props.onSolvent(event.target.value === 'nonpolar' ? 'nonpolar' : 'water')}>
+      {Object.entries(SOLVENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select></label>
+    <button ref={props.settingsButton} className="btn btn--outline pf-settings-trigger" popoverTarget="pf-run-settings">Settings</button>
+    {step < end && <p className="pf-history-note" id="pf-branch-note">Moving a residue or changing the solvent here replaces the history after step {step}.
+      {baseline ? ' Your saved baseline stays available.' : ' The previous endpoint is kept as your baseline.'}</p>}
+    <p className="pf-sr-only" id="pf-reset-note">Restart and New trial clear this run. New trial adds a different pattern of random motion.
+      {baseline ? ' Your saved baseline stays available.' : ' If no baseline is saved, the last recorded step becomes your baseline.'}</p>
+    <section className="panel pf-run-settings" id="pf-run-settings" popover="auto" aria-labelledby="pf-settings-title">
+      <div className="pf-section-head"><h2 className="h5" id="pf-settings-title">Run settings</h2>
+        <button ref={settingsDone} className="pf-quiet" popoverTarget="pf-run-settings" popoverTargetAction="hide">Done</button>
       </div>
-      <div className="pf-exposure">
-        <h3 className="h6">Estimated nonpolar exposure</h3>
-        <div className="pf-exposure-values">
-          <span>Start <strong>{exposureText(initialExposure)}</strong></span>
-          <span>Current <strong>{exposureText(energy.nonpolarExposure)}</strong></span>
-        </div>
-        <small className="pf-secondary">A lower percentage means the model estimates less contact with the solvent.</small>
-      </div>
-      <div className="pf-residue-controls">
-        <div className="pf-residue-picker">
-          <label className="label" htmlFor="pf-pick">Residue</label>
-          <select id="pf-pick" className="select" value={target} onChange={event => setTarget(Number(event.target.value))}
-            aria-describedby={running ? 'pf-inspect-note' : undefined}>
-            {sequence.map((code, i) => <option key={i} value={i}>{i + 1} · {RESIDUES[code].name}</option>)}
-          </select>
-          <button ref={inspectButton} className="btn btn--outline" disabled={running} onClick={() => inspect(target)}>Inspect</button>
-        </div>
-        {running && <small className="pf-secondary" id="pf-inspect-note">Pause to inspect or move a residue.</small>}
-        <details className="pf-move-tools">
-          <summary>Move selected residue</summary>
-          <div className="pf-row" role="group" aria-label="Move selected residue"
-            aria-describedby={step < end ? 'pf-branch-note' : undefined}>
-            {([['left', -0.16, 0, '←'], ['up', 0, -0.16, '↑'], ['down', 0, 0.16, '↓'], ['right', 0.16, 0, '→']] as const).map(([name, x, y, arrow]) =>
-              <button key={name} className="btn btn--outline" aria-label={`Move ${name}`} disabled={running || Boolean(error)}
-                onClick={() => nudge(x, y)}>{arrow}</button>,
-            )}
-          </div>
-        </details>
-      </div>
-      {settings && inspector && <div className="pf-inline-inspector">{inspector}</div>}
       {settings}
-      <label className="pf-time-control"><span>Run history</span>
-        <input className="range" type="range" min={0} max={Math.max(end, 1)} value={step} disabled={!end || Boolean(error)}
-          aria-describedby={step < end ? 'pf-branch-note' : undefined}
-          onChange={event => props.onSeek(Number(event.target.value))} /><span>Step {step}</span>
-      </label>
-      {step < end && <p className="pf-history-note" id="pf-branch-note">Moving a residue or changing the solvent here replaces the history after step {step}.
-        {baseline ? ' Your saved baseline stays available.' : ' The previous endpoint is kept as your baseline.'}</p>}
       <div className="pf-row pf-sim-actions">
         <button className="pf-quiet" onClick={props.onReplay} disabled={!end || running || Boolean(error)}>Replay run</button>
         <button className="pf-quiet" onClick={props.onNewTrial} aria-describedby="pf-reset-note">New trial</button>
         {!started && <button className="pf-quiet" onClick={props.onUndoMove} disabled={!snapshot.canUndoMove}>Undo move</button>}
-        <label className="pf-speed">Speed <select className="select" value={speed} onChange={event => props.onSpeed(Number(event.target.value))}>
-          <option value={0.5}>½×</option><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
-        </select></label>
+        {baseline && <button className="pf-quiet" onClick={() => {
+          props.onClearBaseline()
+          settingsDone.current?.focus()
+        }}>Clear baseline</button>}
       </div>
-      <p className="pf-history-note" id="pf-reset-note">Restart and New trial clear this run. New trial adds a different pattern of random motion.
-        {baseline ? ' Your saved baseline stays available.' : ' If no baseline is saved, the last recorded step becomes your baseline.'}</p>
-      {error && <p className="alert" role="alert">{error}</p>}
     </section>
-    {!settings && inspector && <div className="pf-inspection-slot">{inspector}</div>}
-    <section className="panel pf-primary pf-results" aria-labelledby="pf-comparison-title">
-      <div className="pf-section-head">
-        <h2 className="h5" id="pf-comparison-title">Compare runs</h2>
-        <div className="pf-row">
-          <button ref={saveBaselineButton} className="btn btn--outline" onClick={props.onSaveBaseline} disabled={Boolean(error)}>
-            {baseline ? 'Replace baseline' : 'Save baseline'}
-          </button>
-          {baseline && <button className="pf-quiet" onClick={() => {
-            props.onClearBaseline()
-            saveBaselineButton.current?.focus()
-          }}>Clear baseline</button>}
+  </section>
+
+  return <div className={`pf-simulation-grid${inspector ? ' pf-inspection-open' : ''}`}
+    onKeyDown={event => {
+      if (event.key === 'Escape' && activeInspector && !event.currentTarget.querySelector(':popover-open')) closeInspector()
+    }}>
+    {!narrow && toolbar}
+    <section className="panel pf-primary pf-simulation" aria-labelledby="pf-simulation-title">
+      <div className="pf-section-head"><h2 className="h4" id="pf-simulation-title">{title}</h2>
+        <span className="pf-status" data-running={running} role="status">{status} · {sequence.length} residues</span></div>
+      <ChainViewer sequence={sequence} positions={positions} solvent={solvent} labels={labels} selected={selected}
+        running={running} canMove={!error} onInspect={inspect}
+        onDragStart={props.onDragStart} onDragEnd={props.onDragEnd} onMove={props.onMove} />
+      <div className="pf-viewer-caption">
+        <div className="pf-residue-key" aria-label="Residue key">
+          <span><ResidueMark code="S" label={false} />Polar</span>
+          <span><ResidueMark code="V" label={false} />Nonpolar</span>
+        </div>
+        <div className="pf-exposure">
+          <span>Estimated nonpolar exposure</span>
+          <div className="pf-exposure-values">
+            <span>Start <strong>{exposureText(initialExposure)}</strong></span>
+            <span>Current <strong>{exposureText(energy.nonpolarExposure)}</strong></span>
+          </div>
         </div>
       </div>
-      <p className="pf-comparison-note pf-secondary" role="status">{baseline
-        ? `Baseline saved at step ${baseline.step}. Both shapes use the same scale.`
-        : 'Save the current shape and exposure to compare with a later run.'}</p>
-      {baseline && <ComparisonShapes baseline={baseline} current={current} />}
-      <div className="divider" />
-      <Energy snapshot={snapshot} />
+      {running ? <small className="pf-secondary" id="pf-inspect-note">Pause to inspect or move a residue.</small> :
+        <details ref={residueTools} className="pf-residue-controls">
+          <summary>Inspect or move a residue</summary>
+          <div className="pf-residue-picker">
+            <label className="label" htmlFor="pf-pick">Residue</label>
+            <select id="pf-pick" className="select" value={target} onChange={event => setTarget(Number(event.target.value))}>
+              {sequence.map((code, i) => <option key={i} value={i}>{i + 1} · {RESIDUES[code].name}</option>)}
+            </select>
+            <button ref={inspectButton} className="btn btn--outline" onClick={() => inspect(target)}>Inspect</button>
+          </div>
+          <div className="pf-row pf-move-buttons" role="group" aria-label="Move selected residue"
+            aria-describedby={step < end ? 'pf-branch-note' : undefined}>
+            {([['left', -0.16, 0, '←'], ['up', 0, -0.16, '↑'], ['down', 0, 0.16, '↓'], ['right', 0.16, 0, '→']] as const).map(([name, x, y, arrow]) =>
+              <button key={name} className="btn btn--outline" aria-label={`Move ${name}`} disabled={Boolean(error)}
+                onClick={() => nudge(x, y)}>{arrow}</button>,
+            )}
+          </div>
+        </details>}
+      {error && <p className="alert" role="alert">{error}</p>}
+    </section>
+    {narrow && toolbar}
+    {inspector && <div className="pf-inspection-slot">{inspector}</div>}
+    <Energy snapshot={snapshot} />
+    <section className="panel pf-primary pf-results" aria-labelledby="pf-comparison-title">
+      <div className="pf-section-head">
+        <div>
+          <h2 className="h5" id="pf-comparison-title">Compare runs</h2>
+          <small className="pf-secondary">Internal energy in model units</small>
+        </div>
+        <button className="btn btn--outline" onClick={props.onSaveBaseline} disabled={Boolean(error)}>
+          {baseline ? 'Replace baseline' : 'Save baseline'}
+        </button>
+      </div>
+      <ComparisonShapes baseline={baseline} current={current} />
     </section>
   </div>
 }

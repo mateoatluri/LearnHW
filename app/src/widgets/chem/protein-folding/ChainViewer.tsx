@@ -34,6 +34,7 @@ export interface ChainFrame {
   positions: Float64Array
   solvent: Solvent
   exposure: number | null
+  internalEnergy: number
   step: number
   title: string
 }
@@ -252,9 +253,9 @@ export function ChainViewer({ sequence, positions, solvent, labels, selected, ru
   </div>
 }
 
-export function ComparisonShapes({ baseline, current }: { baseline: ChainFrame; current: ChainFrame }) {
-  const savedBounds = bounds(baseline.positions)
+export function ComparisonShapes({ baseline, current }: { baseline: ChainFrame | null; current: ChainFrame }) {
   const currentBounds = bounds(current.positions)
+  const savedBounds = baseline ? bounds(baseline.positions) : currentBounds
   const scale = Math.min(
     42,
     (WIDTH - 70) / Math.max(1, savedBounds.width, currentBounds.width),
@@ -263,18 +264,25 @@ export function ComparisonShapes({ baseline, current }: { baseline: ChainFrame; 
 
   return <div className="pf-comparison-shapes">
     {([['Baseline', baseline, savedBounds.center], ['Current', current, currentBounds.center]] as const).map(([label, frame, center]) => {
-      const points = chainPoints(frame.positions, { scale, center })
+      const points = frame ? chainPoints(frame.positions, { scale, center }) : []
       return <figure className="pf-comparison-shape" key={label}>
         <figcaption>
-          <strong>{label}</strong> <span>{frame.exposure === null ? 'No nonpolar residues' : `${Math.round(frame.exposure * 100)}% exposed`}</span>
-          <small>{frame.title} · {frame.sequence.length} residues · {SOLVENTS[frame.solvent]} · Step {frame.step}</small>
+          <strong>{label}</strong>
+          {frame ? <>
+            <span className="pf-comparison-energy">{frame.internalEnergy.toFixed(2)}</span>
+            <small>{frame.exposure === null ? 'No nonpolar residues' : `${Math.round(frame.exposure * 100)}% exposed`}</small>
+            {baseline && (baseline.title !== current.title || baseline.sequence.length !== current.sequence.length) &&
+              <small>{frame.title} · {frame.sequence.length} residues</small>}
+            <small>{SOLVENTS[frame.solvent]} · Step {frame.step}</small>
+          </> : <small>Save the current run to compare.</small>}
         </figcaption>
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`${label} chain shape at the shared comparison scale`}>
+        {frame && <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img"
+          aria-label={baseline ? `${label} chain shape at the shared comparison scale` : 'Current chain shape'}>
           <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth="3" />
           {points.map(({ x, y }, index) =>
             <circle key={index} cx={x} cy={y} r={Math.min(10, scale * 0.4)} className={RESIDUES[frame.sequence[index]].polar ? 'pf-polar' : 'pf-nonpolar'} />,
           )}
-        </svg>
+        </svg>}
       </figure>
     })}
   </div>

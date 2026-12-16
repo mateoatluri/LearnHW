@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protein Folding Explorer · Bottom bar</title>
+<style>
+:root {
+  --ink:#181818; --muted:#4d4d4d; --red:#da0016; --dark-red:#aa0012;
+  --line:#d8d9d3; --paper:#fff; --wash:#f5f4ef; --stage:#f1f7fb;
+  font:16px/1.35 'Source Sans 3','Source Sans Pro','Segoe UI',Arial,sans-serif;
+  color:var(--ink); background:var(--wash); color-scheme:light;
+}
+*, *::before, *::after { box-sizing:border-box }
+body, h1, h2, h3, p, figure { margin:0 }
+button, select, input { font:inherit }
+button, select {
+  min-height:36px; padding:5px 10px; border:1px solid #bcbeb5; border-radius:3px;
+  background:white; color:var(--ink); font-size:.875rem;
+}
+button { font-weight:650; cursor:pointer; white-space:nowrap }
+button:hover, select:hover { border-color:#77796f; background:#f6f4ef }
+button:disabled { color:#65655d; background:#f5f4ef; cursor:default }
+:focus-visible { outline:2px solid #825600; outline-offset:2px }
+::selection { color:var(--ink); background:#ffe198 }
+.primary { background:var(--red); border-color:var(--red); color:white; min-width:77px }
+.primary:hover { background:var(--dark-red); border-color:var(--dark-red) }
+output, strong, .step { font-variant-numeric:tabular-nums }
+.page {
+  width:min(100%, 1540px); margin:auto; min-height:100vh; min-height:100dvh;
+  padding:16px 22px 10px; display:grid; grid-template-rows:auto 1fr auto; gap:10px;
+}
+.heading {
+  border-top:4px solid var(--red); display:flex; justify-content:space-between; align-items:center;
+  gap:12px 20px; padding-top:11px;
+}
+.app-name, .sample, .secondary, .step, .key { color:var(--muted); font-size:.8125rem }
+h1 { font-size:1.75rem; line-height:1.12; letter-spacing:-.025em; margin-top:3px }
+h2 { font-size:1.125rem; line-height:1.15; letter-spacing:-.01em }
+h3 { font-size:.875rem; line-height:1.2 }
+.variants { display:flex; align-items:center; gap:2px; border:1px solid var(--line); padding:3px; background:white }
+.variants a {
+  display:block; padding:8px 11px; color:var(--ink); text-decoration:none; font-size:.8125rem; font-weight:650;
+}
+.variants a:hover { text-decoration:underline; text-underline-offset:3px }
+.variants a[aria-current="page"] { background:#fbeaec; color:var(--dark-red) }
+.workspace { display:grid; min-width:0; gap:10px }
+.top .workspace {
+  grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);
+  grid-template-areas:"controls controls" "viewer graph" "viewer compare";
+  grid-template-rows:auto minmax(210px,1fr) minmax(168px,.64fr);
+}
+.middle .workspace {
+  grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);
+  grid-template-areas:"viewer viewer" "controls controls" "graph compare";
+  grid-template-rows:minmax(205px,1.16fr) auto minmax(180px,1fr);
+}
+.bottom .workspace {
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(200px,.58fr);
+  grid-template-areas:"viewer graph compare" "controls controls controls";
+  grid-template-rows:minmax(375px,1fr) auto;
+}
+.panel { min-width:0; min-height:0; border:1px solid var(--line); background:var(--paper) }
+.panel-heading {
+  min-height:50px; padding:8px 12px; display:flex; align-items:center; justify-content:space-between; gap:7px 12px;
+}
+.viewer { grid-area:viewer; display:grid; grid-template-rows:auto minmax(100px,1fr) auto }
+.viewer-title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px }
+.state { color:#2c3933; font-size:.8125rem; white-space:nowrap }
+.state::before { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; background:#925900; margin-right:5px }
+.state[data-running="true"]::before { background:#13744e }
+.stage { position:relative; min-height:0; background:var(--stage); border-block:1px solid #d9e6ef; overflow:hidden }
+.stage[data-solvent="nonpolar"] { background:#fff4e8; border-color:#eaddcd }
+.stage svg { position:absolute; inset:0; width:100%; height:100% }
+.viewer-footer, .graph footer {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:3px 10px; padding:7px 12px;
+}
+.key { display:flex; gap:12px }
+.key span { display:inline-flex; align-items:center; gap:4px }
+.key span::before {
+  content:''; width:10px; height:10px; background:#91bfeb; border:1px solid #376d9c; border-radius:50%;
+}
+.key span:last-child::before { border-color:#8a4807; background:#ffab62; border-radius:2px }
+.graph {
+  grid-area:graph; display:grid; grid-template-rows:auto auto minmax(58px,1fr) auto;
+}
+.graph .panel-heading { min-height:45px }
+.graph select { min-height:32px; padding-block:3px }
+.energy-pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 12px; border-block:1px solid var(--line); padding:6px 0 }
+.energy-pair div { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 7px }
+.energy-pair output { color:var(--dark-red); font-size:1.16rem; font-weight:750; line-height:1.15 }
+.plot { position:relative; min-height:0; margin-inline:8px }
+.plot svg { position:absolute; inset:0; width:100%; height:100% }
+.plot text { fill:var(--muted); font:12px 'Segoe UI',Arial,sans-serif }
+.graph footer { padding-top:2px; gap:2px 8px }
+.compare { grid-area:compare; display:grid; grid-template-rows:auto 1fr }
+.compare .panel-heading button { min-height:32px; color:var(--dark-red) }
+.runs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); min-height:0; border-top:1px solid var(--line) }
+.run { display:grid; grid-template-rows:auto minmax(36px,1fr) auto auto; align-items:center; padding:7px 12px; min-width:0; min-height:0 }
+.run + .run { border-left:1px solid var(--line) }
+.run-art { position:relative; align-self:stretch; min-height:0; border:1px solid #e0e9ed; margin:4px 0; background:#f7fafc }
+.run-art svg { position:absolute; inset:0; width:100%; height:100% }
+.run-value { font-size:1.16rem; line-height:1.1 }
+.current .run-value { color:var(--dark-red) }
+.run-meta { color:var(--muted); font-size:.75rem }
+.bottom .runs { grid-template-columns:1fr; grid-template-rows:1fr 1fr }
+.bottom .run + .run { border-left:0; border-top:1px solid var(--line) }
+.bottom .compare .panel-heading { padding-inline:8px; gap:4px }
+.bottom .compare .panel-heading button { padding-inline:7px }
+.bottom .viewer-title { display:block }
+.bottom .viewer-title p { margin-top:2px }
+.control-bar {
+  grid-area:controls; display:flex; align-items:center; gap:8px 14px; padding:7px 10px; background:#eeede7;
+}
+.control-group { display:flex; align-items:center; gap:5px }
+.control-bar label { display:flex; align-items:center; gap:5px; font-size:.8125rem; font-weight:650; white-space:nowrap }
+.control-bar select { padding-inline:7px }
+.timeline { flex:1; min-width:160px }
+.timeline input { min-width:55px; width:100%; accent-color:var(--red); margin-inline:3px }
+.timeline .step { min-width:39px; text-align:right; font-weight:400 }
+.settings {
+  inset:auto; margin:0; width:min(315px,calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow:auto;
+  padding:12px; border:1px solid #8f9186; border-top:3px solid var(--red);
+  background:var(--paper); color:var(--ink); box-shadow:0 6px 24px #23231420;
+}
+.settings header, .settings-row { display:flex; gap:8px; align-items:center; justify-content:space-between }
+.settings header, .settings-row + .settings-row { margin-bottom:8px }
+.settings-row label { display:flex; align-items:center; gap:6px; min-height:36px; font-size:.875rem }
+.settings-row input { accent-color:var(--red) }
+.sample { padding-inline:1px; font-size:.75rem }
+.visually-hidden { position:absolute; top:0; left:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+
+@media (max-width:1150px) {
+  .page { padding-inline:14px }
+  .control-bar { gap:7px }
+  .control-bar button, .control-bar select { padding-inline:7px }
+  .bottom .workspace { grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(198px,.68fr) }
+  .bottom .graph .panel-heading { flex-wrap:wrap }
+}
+@media (max-height:660px) and (min-width:901px) {
+  .page { padding-top:9px; gap:7px }
+  .heading { padding-top:6px }
+  .workspace { gap:7px }
+  .top .workspace { grid-template-rows:auto minmax(195px,1fr) minmax(155px,.62fr) }
+  .middle .workspace { grid-template-rows:minmax(175px,1.12fr) auto minmax(160px,1fr) }
+  .bottom .workspace { grid-template-rows:minmax(320px,1fr) auto }
+  .panel-heading { min-height:42px; padding-block:6px }
+  .viewer-footer, .graph footer { padding-block:5px }
+}
+@media (max-width:900px) {
+  .heading { align-items:flex-start; flex-wrap:wrap }
+  .control-bar { flex-wrap:wrap }
+  .timeline { order:1; flex-basis:100% }
+  .bottom .workspace { grid-template-columns:1fr 1fr; grid-template-areas:"viewer viewer" "graph compare" "controls controls"; grid-template-rows:minmax(240px,1fr) minmax(230px,1fr) auto }
+  .bottom .runs { grid-template-columns:1fr 1fr; grid-template-rows:1fr }
+  .bottom .run + .run { border-top:0; border-left:1px solid var(--line) }
+}
+@media (max-width:600px) {
+  .page { padding:8px; gap:8px }
+  h1 { font-size:1.36rem }
+  .variants a { padding-inline:8px }
+  .top .workspace, .middle .workspace, .bottom .workspace { grid-template-columns:1fr; grid-template-rows:none; grid-auto-rows:auto }
+  .top .workspace { grid-template-areas:"controls" "viewer" "graph" "compare" }
+  .middle .workspace { grid-template-areas:"viewer" "controls" "graph" "compare" }
+  .bottom .workspace { grid-template-areas:"viewer" "graph" "compare" "controls" }
+  .viewer { min-height:228px }
+  .graph { min-height:200px }
+  .compare { min-height:150px }
+}
+</style>
+</head>
+<body class="bottom">
+<main class="page">
+  <header class="heading">
+    <div><p class="app-name">LearnHW · Chemistry</p><h1>Protein Folding Explorer</h1></div>
+    <nav class="variants" aria-label="Desktop mockups">
+      <a href="folding-desktop-top-bar.html">Top bar</a>
+      <a href="folding-desktop-below-viewer.html">Below viewer</a>
+      <a href="folding-desktop-bottom-bar.html" aria-current="page">Bottom bar</a>
+    </nav>
+  </header>
+  <div class="workspace">
+    <section class="panel viewer" aria-labelledby="viewer-title">
+      <header class="panel-heading">
+        <div class="viewer-title">
+          <h2 id="viewer-title">Chicken villin HP36</h2>
+          <p class="secondary"><span id="status" class="state" data-running="true">Running</span> · 36 residues</p>
+        </div>
+        <span class="secondary" id="solvent-text">Water</span>
+      </header>
+      <div class="stage" data-solvent="water">
+        <svg id="chain" viewBox="17 7 278 150" role="img" aria-label="Animated amino acid chain"></svg>
+      </div>
+      <footer class="viewer-footer">
+        <div class="key" aria-label="Residue key"><span>Polar</span><span>Nonpolar</span></div>
+        <p class="secondary">Estimated nonpolar exposure <strong id="viewer-exposure">50%</strong></p>
+      </footer>
+    </section>
+    <section class="panel graph" aria-labelledby="graph-title">
+      <header class="panel-heading">
+        <h2 id="graph-title">Energy history</h2>
+        <select id="metric" aria-label="Energy plotted">
+          <option value="internal">Internal potential</option>
+          <option value="effective">Effective model</option>
+        </select>
+      </header>
+      <div class="energy-pair">
+        <div><span class="secondary">Internal potential</span><output id="energy" aria-live="off"></output></div>
+        <div><span class="secondary">Effective model</span><output id="effective-energy" aria-live="off"></output></div>
+      </div>
+      <figure class="plot">
+        <svg id="plot" role="img" aria-label="Internal potential energy in model units by step"></svg>
+      </figure>
+      <footer class="secondary"><span>Model energy units</span><span>Model step · blue marker shows solvent change</span></footer>
+    </section>
+    <section class="panel compare" aria-labelledby="compare-title">
+      <header class="panel-heading">
+        <div><h2 id="compare-title">Compare runs</h2><p class="secondary">Internal energy in model units</p></div>
+        <button type="button" data-action="save">Replace baseline</button>
+      </header>
+      <div class="runs">
+        <div class="run">
+          <h3 id="baseline-label">Baseline</h3>
+          <div class="run-art"><svg id="baseline-shape" viewBox="17 7 278 150" role="img" aria-label="Saved baseline chain"></svg></div>
+          <strong class="run-value" id="baseline-energy"></strong>
+          <p class="run-meta" id="baseline-exposure"></p>
+        </div>
+        <div class="run current">
+          <h3>Current</h3>
+          <div class="run-art"><svg id="current-shape" viewBox="17 7 278 150" role="img" aria-label="Current chain at the same scale as the baseline"></svg></div>
+          <strong class="run-value" id="current-energy"></strong>
+          <p class="run-meta" id="current-exposure"></p>
+        </div>
+      </div>
+    </section>
+    <section class="panel control-bar" aria-label="Simulation controls">
+      <div class="control-group" role="group" aria-label="Playback">
+        <button type="button" class="primary" data-action="play">Pause</button>
+        <button type="button" data-action="rewind" aria-label="Rewind 300 steps">Rewind</button>
+        <button type="button" data-action="restart">Restart</button>
+      </div>
+      <label class="timeline" for="history">Run history
+        <input type="range" id="history" min="0" max="780" step="15" value="780">
+        <span class="step" id="step" aria-hidden="true">780</span>
+      </label>
+      <label for="speed">Speed
+        <select id="speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      </label>
+      <label for="solvent">Solvent
+        <select id="solvent"><option value="water">Water</option><option value="nonpolar">Nonpolar model solvent</option></select>
+      </label>
+      <button type="button" popovertarget="settings">Settings</button>
+    </section>
+  </div>
+  <p class="sample">Interactive mockup · Illustrative shapes and values</p>
+</main>
+<section class="settings" id="settings" popover aria-labelledby="settings-title">
+  <header><h2 id="settings-title">Run settings</h2><button type="button" popovertarget="settings" popovertargetaction="hide">Done</button></header>
+  <div class="settings-row"><label><input type="checkbox" id="labels" checked> Show three-letter codes</label></div>
+  <div class="settings-row">
+    <button type="button" data-action="replay">Replay run</button>
+    <button type="button" data-action="clear">Clear baseline</button>
+  </div>
+</section>
+<p id="feedback" class="visually-hidden" role="status"></p>
+<script>
+  const get = selector => document.querySelector(selector)
+  const all = selector => [...document.querySelectorAll(selector)]
+  const sampleStep = 15
+  const limit = 24000
+  const sequence = 'MLSDEDFKAVFGMTRSAFANLPLWKQQNLKKEKGLF'
+  const names = {
+    A: 'Ala', D: 'Asp', E: 'Glu', F: 'Phe', G: 'Gly', K: 'Lys',
+    L: 'Leu', M: 'Met', N: 'Asn', P: 'Pro', Q: 'Gln', R: 'Arg',
+    S: 'Ser', T: 'Thr', V: 'Val', W: 'Trp',
+  }
+  const nonpolar = 'AFGLMPVW'
+  const coordinates = [
+    [39, 91], [53, 77], [72, 70], [91, 75], [108, 86], [117, 104],
+    [114, 123], [99, 137], [81, 133], [68, 119], [74, 101], [92, 98],
+    [116, 82], [130, 66], [146, 56], [165, 55], [185, 61], [201, 74],
+    [210, 91], [209, 111], [193, 123], [173, 122], [157, 108], [157, 89],
+    [174, 81], [192, 93], [203, 111], [221, 121], [242, 121], [260, 112],
+    [273, 95], [271, 76], [257, 61], [238, 57], [222, 44], [217, 26],
+  ]
+  const stage = get('.stage')
+  const mainChain = get('#chain')
+  const chart = get('#plot')
+  const baselineShape = get('#baseline-shape')
+  const currentShape = get('#current-shape')
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const model = {
+    step: 780,
+    end: 780,
+    running: !reducedMotion,
+    replaying: false,
+    speed: 1,
+    labels: true,
+    metric: 'internal',
+    changes: [{ step: 0, solvent: 'water' }],
+    baseline: { step: 480, energy: 19.8, exposure: 54, phase: 1.7 },
+  }
+
+  function solventAt(step) {
+    return model.changes.findLast(change => change.step <= step)?.solvent ?? 'water'
+  }
+
+  function energyAt(step) {
+    const phase = step / 45
+    const decay = Math.exp(-step / 780)
+    const movement = Math.sin(phase) * 1.5 + Math.cos(phase * 2.8) * .63
+    return 8.2 + 22 * decay + movement + (solventAt(step) === 'water' ? 0 : 2.1)
+  }
+
+  function effectiveEnergyAt(step) {
+    const contactEffect = (solventAt(step) === 'water' ? 15 : 8) *
+      (1 - Math.exp(-step / 460))
+    return energyAt(step) - contactEffect
+  }
+
+  function metricAt(step) {
+    return model.metric === 'internal' ? energyAt(step) : effectiveEnergyAt(step)
+  }
+
+  function exposureAt(step) {
+    return Math.round(39 + 30 * Math.exp(-step / 650) + 3 * Math.sin(step / 300))
+  }
+
+  function pointsAt(step, phaseOffset = 0) {
+    const phase = step / 105 + phaseOffset
+    return coordinates.map(([x, y], i) => [
+      x + Math.sin(phase + i / 3.5) * (3 + i % 4),
+      y + Math.cos(phase * .8 + i / 3) * (3 + i % 3),
+    ])
+  }
+
+  function chain(svg, step, labels, phaseOffset = 0) {
+    const points = pointsAt(step, phaseOffset)
+    const radius = labels ? 8.5 : 5.3
+    svg.innerHTML = '<polyline fill="none" stroke="#4e5b63" stroke-width="1.8" stroke-linejoin="round" points="' +
+      points.map(point => point.join(',')).join(' ') + '"/>' + points.map(([x, y], index) => {
+        const amino = sequence[index]
+        const np = nonpolar.includes(amino)
+        const bead = np
+          ? '<rect x="' + -radius + '" y="' + -radius + '" width="' + radius * 2 + '" height="' + radius * 2 +
+            '" rx="3" fill="#ffab62" stroke="#8a4807"/>'
+          : '<circle r="' + radius + '" fill="#91bfeb" stroke="#376d9c"/>'
+        const text = labels
+          ? '<text text-anchor="middle" dominant-baseline="central" fill="#111" font-size="6.7" font-weight="700">' + names[amino] + '</text>'
+          : ''
+        return '<g transform="translate(' + x + ' ' + y + ')">' + bead + text + '</g>'
+      }).join('')
+  }
+
+  function drawGraph() {
+    const { width, height } = chart.getBoundingClientRect()
+    if (!width || !height) return
+    const left = 35
+    const top = 11
+    const right = width - 10
+    const bottom = height - 18
+    const end = Math.max(900, model.end)
+    const start = Math.max(0, end - 2400)
+    const stepX = step => left + ((step - start) / (end - start)) * (right - left)
+    const isInternal = model.metric === 'internal'
+    const low = isInternal ? 0 : -15
+    const energyY = energy => bottom - (energy - low) / (36 - low) * (bottom - top)
+    const xLabel = (step, anchor) => '<text x="' + stepX(step) + '" y="' + (height - 2) + '" text-anchor="' +
+      anchor + '">' + step.toLocaleString('en-US') + '</text>'
+    const ticks = isInternal ? [0, 15, 30] : [-15, 0, 15, 30]
+    const axes = ticks.map(value => '<g><text x="29" y="' + energyY(value) +
+      '" text-anchor="end" dominant-baseline="middle">' + value + '</text><line x1="' + left +
+      '" x2="' + right + '" y1="' + energyY(value) + '" y2="' + energyY(value) +
+      '" stroke="#d8d9d3" stroke-dasharray="3 3"/></g>').join('')
+    const points = []
+    for (let step = start; step <= model.end; step += sampleStep) {
+      points.push(stepX(step) + ',' + energyY(metricAt(step)))
+    }
+    const cursor = model.step >= start
+      ? '<circle cx="' + stepX(model.step) + '" cy="' + energyY(metricAt(model.step)) + '" r="4" fill="#da0016" stroke="white" stroke-width="1.5"/>'
+      : ''
+    const changes = model.changes.filter(change => change.step > start && change.step <= model.end)
+      .map(change => '<line x1="' + stepX(change.step) + '" x2="' + stepX(change.step) +
+        '" y1="' + top + '" y2="' + bottom + '" stroke="#397bb4" stroke-dasharray="3 3"><title>Solvent change at step ' +
+        change.step + '</title></line>').join('')
+    chart.setAttribute('viewBox', '0 0 ' + width + ' ' + height)
+    chart.innerHTML = axes + xLabel(start, 'start') + xLabel(end, 'end') + changes +
+      '<polyline fill="none" stroke="#da0016" stroke-width="2" stroke-linejoin="round" points="' +
+      points.join(' ') + '"/>' + cursor
+  }
+
+  function render() {
+    const value = energyAt(model.step).toFixed(2)
+    const solvent = solventAt(model.step)
+    const baseline = model.baseline
+    get('#energy').textContent = value
+    get('#effective-energy').textContent = effectiveEnergyAt(model.step).toFixed(2)
+    get('#current-energy').textContent = value
+    const exposure = exposureAt(model.step) + '%'
+    get('#current-exposure').textContent = exposure + ' exposed'
+    get('#viewer-exposure').textContent = exposure
+    get('#step').textContent = model.step.toLocaleString('en-US')
+    get('#status').textContent = model.running ? 'Running' : 'Paused'
+    get('#status').dataset.running = model.running
+    get('#solvent-text').textContent = solvent === 'water' ? 'Water' : 'Nonpolar solvent'
+    get('#solvent').value = solvent
+    stage.dataset.solvent = solvent
+    get('#history').max = model.end
+    get('#history').value = model.step
+    get('#baseline-energy').textContent = baseline ? baseline.energy.toFixed(2) : 'None saved'
+    get('#baseline-exposure').textContent = baseline ? baseline.exposure + '% exposed' : ''
+    get('#baseline-label').textContent = baseline ? 'Baseline · step ' + baseline.step.toLocaleString('en-US') : 'Baseline'
+    get('[data-action="clear"]').disabled = !baseline
+    get('[data-action="rewind"]').disabled = !model.step
+    get('[data-action="replay"]').disabled = !model.end
+    all('[data-action="play"]').forEach(button => { button.textContent = model.running ? 'Pause' : 'Play' })
+    all('[data-action="save"]').forEach(button => {
+      button.textContent = baseline ? 'Replace baseline' : 'Save baseline'
+      button.setAttribute('aria-label', baseline ? 'Replace baseline' : 'Save baseline')
+    })
+    chain(mainChain, model.step, model.labels)
+    chain(currentShape, model.step, false)
+    if (baseline) chain(baselineShape, baseline.step, false, baseline.phase)
+    else baselineShape.replaceChildren()
+    drawGraph()
+  }
+
+  const actions = {
+    play() { model.running = !model.running },
+    rewind() {
+      model.running = false
+      model.step = Math.max(0, model.step - 300)
+    },
+    restart() {
+      model.running = false
+      model.replaying = false
+      model.step = 0
+      model.end = 0
+      model.changes = [{ step: 0, solvent: solventAt(0) }]
+      if (get('#settings').matches(':popover-open')) get('#settings').hidePopover()
+    },
+    replay() {
+      model.replaying = true
+      model.running = model.end > 0
+      model.step = 0
+      if (get('#settings').matches(':popover-open')) get('#settings').hidePopover()
+    },
+    save() {
+      model.baseline = { step: model.step, energy: energyAt(model.step), exposure: exposureAt(model.step), phase: 0 }
+      get('#feedback').textContent = 'Baseline saved at step ' + model.step
+    },
+    clear() {
+      model.baseline = null
+      get('#feedback').textContent = 'Baseline cleared'
+    },
+  }
+
+  document.addEventListener('click', event => {
+    const action = event.target.closest('[data-action]')?.dataset.action
+    if (action) {
+      actions[action]()
+      render()
+    }
+  })
+  get('#metric').addEventListener('change', event => {
+    model.metric = event.target.value
+    chart.setAttribute('aria-label',
+      event.target.selectedOptions[0].textContent + ' in model units by step')
+    drawGraph()
+  })
+
+  const settingsPanel = get('#settings')
+  const settingsButton = get('[popovertarget="settings"]')
+  function placeSettings() {
+    if (!settingsPanel.matches(':popover-open')) return
+    const anchor = settingsButton.getBoundingClientRect()
+    const panel = settingsPanel.getBoundingClientRect()
+    settingsPanel.style.left = Math.max(12, Math.min(
+      anchor.right - panel.width, innerWidth - panel.width - 12,
+    )) + 'px'
+    settingsPanel.style.top = (anchor.bottom + panel.height + 16 <= innerHeight
+      ? anchor.bottom + 6
+      : Math.max(8, anchor.top - panel.height - 6)) + 'px'
+  }
+  settingsPanel.addEventListener('beforetoggle', event => {
+    if (event.newState === 'open') requestAnimationFrame(placeSettings)
+  })
+  window.addEventListener('resize', placeSettings)
+
+  get('#solvent').addEventListener('change', event => {
+    model.changes = model.changes.filter(change => change.step < model.step)
+    model.changes.push({ step: model.step, solvent: event.target.value })
+    model.end = model.step
+    model.replaying = false
+    render()
+  })
+  get('#labels').addEventListener('change', event => {
+    model.labels = event.target.checked
+    render()
+  })
+  get('#speed').addEventListener('change', event => { model.speed = Number(event.target.value) })
+  get('#history').addEventListener('input', event => {
+    model.running = false
+    model.step = Number(event.target.value)
+    render()
+  })
+
+  let progress = 0
+  setInterval(() => {
+    if (!model.running) return
+    progress += model.speed
+    if (progress < 1) return
+    const advance = Math.floor(progress) * sampleStep
+    progress %= 1
+    const end = model.replaying ? model.end : limit
+    model.step = Math.min(end, model.step + advance)
+    model.end = Math.max(model.end, model.step)
+    if (model.step >= end) {
+      model.running = false
+      model.replaying = false
+    }
+    render()
+  }, 145)
+
+  new ResizeObserver(drawGraph).observe(chart)
+  render()
+</script>
+</body>
+</html>
