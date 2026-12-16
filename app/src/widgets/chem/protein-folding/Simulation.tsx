@@ -24,7 +24,8 @@ interface Props {
   baseline: ChainFrame | null
   narrow: boolean
   settings: ReactNode
-  settingsButton: RefObject<HTMLButtonElement | null>
+  editButton: RefObject<HTMLButtonElement | null>
+  onEdit: () => void
   onSolvent: (solvent: Solvent) => void
   onSaveBaseline: () => void
   onClearBaseline: () => void
@@ -224,7 +225,7 @@ export default function Simulation(props: Props) {
       onChange={event => props.onSolvent(event.target.value === 'nonpolar' ? 'nonpolar' : 'water')}>
       {Object.entries(SOLVENTS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
-    <button ref={props.settingsButton} className="btn btn--outline pf-settings-trigger" popoverTarget="pf-run-settings">Settings</button>
+    <button className="btn btn--outline pf-settings-trigger" popoverTarget="pf-run-settings">Settings</button>
     {step < end && <p className="pf-history-note" id="pf-branch-note">Moving a residue or changing the solvent here replaces the history after step {step}.
       {baseline ? ' Your saved baseline stays available.' : ' The previous endpoint is kept as your baseline.'}</p>}
     <p className="pf-sr-only" id="pf-reset-note">Restart and New trial clear this run. New trial adds a different pattern of random motion.
@@ -252,8 +253,15 @@ export default function Simulation(props: Props) {
     }}>
     {!narrow && toolbar}
     <section className="panel pf-primary pf-simulation" aria-labelledby="pf-simulation-title">
-      <div className="pf-section-head"><h2 className="h4" id="pf-simulation-title">{title}</h2>
-        <span className="pf-status" data-running={running} role="status">{status} · {sequence.length} residues</span></div>
+      <div className="pf-section-head">
+        <div><h2 className="h4" id="pf-simulation-title">{title}</h2>
+          <span className="pf-status" data-running={running} role="status">{status} · {sequence.length} residues</span></div>
+        <div className="pf-sequence-action">
+          <button ref={props.editButton} className="btn btn--outline" disabled={started}
+            aria-describedby={started ? 'pf-edit-hint' : undefined} onClick={props.onEdit}>Edit sequence</button>
+          {started && <small className="pf-secondary" id="pf-edit-hint">Restart to edit sequence.</small>}
+        </div>
+      </div>
       <ChainViewer sequence={sequence} positions={positions} solvent={solvent} labels={labels} selected={selected}
         running={running} canMove={!error} onInspect={inspect}
         onDragStart={props.onDragStart} onDragEnd={props.onDragEnd} onMove={props.onMove} />

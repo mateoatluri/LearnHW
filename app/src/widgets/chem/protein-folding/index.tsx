@@ -41,7 +41,7 @@ export default function ProteinFoldingExplorer() {
   const resumeAfterDrag = useRef(false)
   const gestureNumber = useRef(0)
   const activeGesture = useRef<number | undefined>(undefined)
-  const settingsButton = useRef<HTMLButtonElement>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
   const simulation = useSimulation(DEFAULT_SEQUENCE)
   const { snapshot, running, error } = simulation
   const solvent = snapshot?.solvent ?? environment
@@ -80,7 +80,7 @@ export default function ProteinFoldingExplorer() {
 
   function closeEditor() {
     setEditor(false)
-    requestAnimationFrame(() => settingsButton.current?.focus())
+    requestAnimationFrame(() => editButton.current?.focus())
   }
 
   function choosePreset(next: Exclude<Preset, 'custom'>) {
@@ -163,13 +163,9 @@ export default function ProteinFoldingExplorer() {
       )}
     </select>
   </>
-  const sequenceTools = <>
-    <button className="btn btn--outline btn--block" disabled={started || !snapshot}
-      aria-current={editor ? 'page' : undefined} aria-describedby={started ? 'pf-edit-hint' : undefined}
-      onClick={openEditor}>Edit sequence</button>
-    {started && <small className="pf-secondary" id="pf-edit-hint">Restart to edit sequence.</small>}
-    <label className="pf-check"><input type="checkbox" checked={labels} onChange={event => setLabels(event.target.checked)} />Show three-letter codes</label>
-  </>
+  const labelControl = <label className="pf-check">
+    <input type="checkbox" checked={labels} onChange={event => setLabels(event.target.checked)} />Show three-letter codes
+  </label>
   const controls = <>
     <section className="panel pf-sidebar" aria-label="Experiment controls">
       {narrow ? modeControl : <h2 className="h5 eyebrow">Controls</h2>}
@@ -186,7 +182,7 @@ export default function ProteinFoldingExplorer() {
         </div>
       </div>
       <div className="divider" />
-      {sequenceTools}
+      {labelControl}
     </section>
     <Legend />
   </>
@@ -214,8 +210,15 @@ export default function ProteinFoldingExplorer() {
         </>
           : snapshot ? <Simulation key={sequence.length} sequence={sequence} snapshot={snapshot} title={title}
             running={running} started={started} labels={labels} selected={inspected} error={error}
-            narrow={narrow} settingsButton={settingsButton} baseline={baseline}
-            settings={<>{narrow && modeControl}{presetControl}{sequenceTools}</>} onSolvent={changeSolvent}
+            narrow={narrow} editButton={editButton} onEdit={openEditor} baseline={baseline}
+            settings={<>
+              {narrow && modeControl}{presetControl}
+              <button className="btn btn--outline btn--block" disabled={started} onClick={openEditor}>
+                Edit sequence
+              </button>
+              {started && <small className="pf-secondary">Restart to edit sequence.</small>}
+              {labelControl}
+            </>} onSolvent={changeSolvent}
             onSaveBaseline={() => setBaseline(frameFrom(snapshot))} onClearBaseline={() => setBaseline(null)}
             speed={simulation.speed} onSpeed={simulation.setSpeed}
             onInspect={setInspected} onDragStart={startDrag} onDragEnd={endDrag} onMove={move}

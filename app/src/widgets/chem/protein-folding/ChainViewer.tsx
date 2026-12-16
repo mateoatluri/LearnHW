@@ -221,7 +221,10 @@ export function ChainViewer({ sequence, positions, solvent, labels, selected, ru
 
   return <div className="pf-viewer">
     <div ref={frame} className={`pf-chain-frame ${solvent === 'nonpolar' ? 'pf-nonpolar-solvent' : ''}`}>
-      <span className="pf-solvent-tag">{SOLVENTS[solvent]}</span>
+      <span className="pf-solvent-tag">
+        <span className="pf-solvent-swatch" aria-hidden="true" />
+        {SOLVENTS[solvent]}
+      </span>
       <svg className={`pf-chain ${camera ? 'pf-chain-pannable' : ''} ${dragging ? 'pf-chain-dragging' : ''}`}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`} ref={svg} role="img" aria-label="Two-dimensional amino acid chain"
         onPointerDown={startPointer} onPointerMove={movePointer} onPointerUp={event => finishPointer(event, false)}

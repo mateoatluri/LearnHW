@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { OperationField } from '../../../components/widget'
 import { AMINO_ACIDS, composeSequence, MAX_LENGTH, MIN_LENGTH, PAGE_SIZE, RESIDUES, shuffleSequence } from './residues'
 import type { Residue } from './residues'
@@ -18,6 +18,7 @@ export function ResidueMark({ code, label }: { code: Residue; label: boolean }) 
 }
 
 export default function SequenceEditor({ sequence, onChange, onBack, title }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [page, setPage] = useState(0)
   const [selection, select] = useState<number | null>(null)
   const [identity, setIdentity] = useState<Residue>('G')
@@ -30,6 +31,8 @@ export default function SequenceEditor({ sequence, onChange, onBack, title }: Pr
   const stop = Math.min(start + PAGE_SIZE, sequence.length)
   const selected = selection === null ? null : RESIDUES[sequence[selection]]
   const polar = sequence.filter(code => RESIDUES[code].polar).length
+
+  useEffect(() => { heading.current?.focus() }, [])
 
   function apply(next: Residue[], nextSelection: number | null, nextPage: number, message: string) {
     setUndo(previous => [...previous.slice(-39), sequence])
@@ -103,7 +106,7 @@ export default function SequenceEditor({ sequence, onChange, onBack, title }: Pr
   </select>
 
   return <section className="panel pf-primary pf-editor" aria-labelledby="pf-editor-title">
-    <div className="pf-section-head"><div><h2 className="h4" id="pf-editor-title">Primary structure editor</h2>
+    <div className="pf-section-head"><div><h2 className="h4" id="pf-editor-title" ref={heading} tabIndex={-1}>Primary structure editor</h2>
       <p className="pf-secondary">{title} · {sequence.length} residues</p></div>
       <button className="btn btn--outline" onClick={onBack}>Back to simulation</button></div>
     <div className="pf-editor-tray">
