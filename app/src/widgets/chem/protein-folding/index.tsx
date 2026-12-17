@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { WidgetShell } from '../../../components/widget'
 import { DEFAULT_SEQUENCE, PRESETS } from './residues'
 import type { Preset, Residue } from './residues'
-import { SOLVENTS } from './model'
 import type { Point, Solvent } from './model'
 import type { ChainFrame } from './ChainViewer'
 import type { Snapshot } from './experiment'
@@ -49,7 +48,7 @@ export default function ProteinFoldingExplorer() {
 
   function frameFrom(state: Snapshot): ChainFrame {
     return {
-      sequence, title, positions: state.positions, solvent: state.solvent, step: state.step,
+      sequence, title, positions: state.positions, disulfides: state.disulfides, solvent: state.solvent, step: state.step,
       exposure: state.energy.nonpolarExposure, internalEnergy: state.energy.internal,
     }
   }
@@ -69,7 +68,8 @@ export default function ProteinFoldingExplorer() {
     setStarted(false)
     resumeAfterDrag.current = false
     activeGesture.current = undefined
-    simulation.reset(next, liquid, freshSeed)
+    simulation.reset(next, liquid, freshSeed,
+      next === PRESETS.disulfide.sequence ? PRESETS.disulfide.disulfides : undefined)
   }
 
   function openEditor() {
@@ -106,7 +106,7 @@ export default function ProteinFoldingExplorer() {
 
   function changeSequence(next: Residue[]) {
     setSequence(next)
-    setPreset('custom')
+    setPreset(next === PRESETS.disulfide.sequence ? 'disulfide' : 'custom')
     setMode('sandbox')
     reset(next, solvent)
   }
@@ -170,17 +170,6 @@ export default function ProteinFoldingExplorer() {
     <section className="panel pf-sidebar" aria-label="Experiment controls">
       {narrow ? modeControl : <h2 className="h5 eyebrow">Controls</h2>}
       {presetControl}
-      <div className="pf-sidebar-group">
-        <span className="label" id="pf-solvent-label">Solvent</span>
-        <div className="pf-solvent" role="group" aria-labelledby="pf-solvent-label">
-          {(Object.keys(SOLVENTS) as Solvent[]).map(value =>
-            <button key={value} className={`btn ${solvent === value ? '' : 'btn--outline'}`}
-              aria-pressed={solvent === value} disabled={!snapshot || Boolean(error)}
-              aria-describedby={snapshot && snapshot.step < snapshot.end ? 'pf-branch-note' : undefined}
-              onClick={() => changeSolvent(value)}>{SOLVENTS[value]}</button>,
-          )}
-        </div>
-      </div>
       <div className="divider" />
       {labelControl}
     </section>
@@ -234,6 +223,7 @@ export default function ProteinFoldingExplorer() {
       <div className="pf-footer">
         {editor && <p><strong>Sequence order matters.</strong> Try shuffling the chain while keeping the same composition.</p>}
         <p>Exploratory 2D model. Shapes and energy values describe this model. Use them to compare experiments.
+          {preset === 'disulfide' && <> This demo starts with a disulfide link between cysteines 5 and 9. Editing the sequence creates a variant with no assigned bonds.</>}
           {preset === 'villin' && <> The HP36 sequence comes from the <a className="link" href="https://www.rcsb.org/structure/1VII">PDB 1VII structure record</a>. This prototype models side-chain contacts without a structural target.</>}</p>
         {preset === 'villin' && <details>
           <summary>About the HP36 reference</summary>

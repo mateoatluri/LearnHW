@@ -1,5 +1,5 @@
 import { cloneState, createState, evaluate, integrate, isStable, moveResidue, polarity } from './model'
-import type { Metrics, ModelState, Point, Solvent } from './model'
+import type { DisulfideBond, Metrics, ModelState, Point, Solvent } from './model'
 import type { Residue } from './residues'
 
 export const MAX_STEPS = 24_000
@@ -12,6 +12,7 @@ export type EnergySample = Metrics & { step: number; solventId: Solvent; markers
 
 export interface Snapshot {
   positions: Float64Array
+  disulfides: readonly DisulfideBond[]
   step: number
   end: number
   solvent: Solvent
@@ -22,7 +23,7 @@ export interface Snapshot {
 }
 
 export type Command =
-  | { type: 'init'; sequence: Residue[]; solvent: Solvent; seed: number }
+  | { type: 'init'; sequence: Residue[]; solvent: Solvent; seed: number; disulfides?: readonly DisulfideBond[] }
   | { type: 'advance'; steps: number; until?: number }
   | { type: 'seek'; step: number }
   | { type: 'replay' }
@@ -43,8 +44,16 @@ export class Experiment {
   private end = 0
   private error: string | null = null
 
-  constructor(sequence: Residue[], solvent: Solvent, seed: number) {
-    this.initial = createState(sequence.length, solvent, seed)
+  constructor(sequence: Residue[], solvent: Solvent, seed: number, disulfides: readonly DisulfideBond[] = []) {
+    const bonded = new Set<number>()
+    for (const [a, b] of disulfides) {
+      if (a === b || sequence[a] !== 'C' || sequence[b] !== 'C' || bonded.has(a) || bonded.has(b)) {
+        throw new Error('Each disulfide bond must join two distinct, unpaired cysteines.')
+      }
+      bonded.add(a)
+      bonded.add(b)
+    }
+    this.initial = createState(sequence.length, solvent, seed, disulfides.map(([a, b]) => [a, b]))
     this.state = cloneState(this.initial)
     this.flags = polarity(sequence)
     this.forces = new Float64Array(this.state.positions.length)
@@ -147,7 +156,7 @@ export class Experiment {
       sample.markers.length || sample.step % (stride * CHECKPOINT_INTERVAL) === 0,
     )
     return {
-      positions: this.state.positions.slice(), step: this.state.step, end: this.end,
+      positions: this.state.positions.slice(), disulfides: this.state.disulfides, step: this.state.step, end: this.end,
       solvent: this.state.solvent, energy: evaluate(this.state, this.flags), history, error: this.error,
       canUndoMove: this.end === 0 && (this.events.get(0)?.some(event => event.kind === 'move') ?? false),
     }

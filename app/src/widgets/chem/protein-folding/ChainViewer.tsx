@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { SOLVENTS } from './model'
-import type { Point, Solvent } from './model'
+import type { DisulfideBond, Point, Solvent } from './model'
 import { RESIDUES } from './residues'
 import type { Residue } from './residues'
 
@@ -9,6 +9,7 @@ const WIDTH = 750
 const HEIGHT = 295
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 6
+const COMPARISON_ZOOM_LEVELS = [1, 1.5, 2, 3, 4]
 
 interface View {
   scale: number
@@ -32,6 +33,7 @@ interface Drag {
 export interface ChainFrame {
   sequence: readonly Residue[]
   positions: Float64Array
+  disulfides: readonly DisulfideBond[]
   solvent: Solvent
   exposure: number | null
   internalEnergy: number
@@ -42,6 +44,7 @@ export interface ChainFrame {
 interface Props {
   sequence: readonly Residue[]
   positions: Float64Array
+  disulfides: readonly DisulfideBond[]
   solvent: Solvent
   labels: boolean
   selected: number | null
@@ -67,10 +70,10 @@ function bounds(positions: Float64Array) {
   return { width: right - left, height: bottom - top, center: { x: (left + right) / 2, y: (top + bottom) / 2 } }
 }
 
-function chainPoints(positions: Float64Array, view: View) {
+function chainPoints(positions: Float64Array, view: View, width = WIDTH, height = HEIGHT) {
   return Array.from({ length: positions.length / 2 }, (_, index) => ({
-    x: WIDTH / 2 + (positions[index * 2] - view.center.x) * view.scale,
-    y: HEIGHT / 2 + (positions[index * 2 + 1] - view.center.y) * view.scale,
+    x: width / 2 + (positions[index * 2] - view.center.x) * view.scale,
+    y: height / 2 + (positions[index * 2 + 1] - view.center.y) * view.scale,
   }))
 }
 
@@ -78,12 +81,31 @@ function bondLine(points: Point[]) {
   return points.map(({ x, y }) => `${x},${y}`).join(' ')
 }
 
+function DisulfideLinks({ bonds, points }: { bonds: readonly DisulfideBond[]; points: Point[] }) {
+  return bonds.map(([a, b]) => {
+    const start = points[a]
+    const end = points[b]
+    const dx = end.x - start.x
+    const dy = end.y - start.y
+    // Lift the link off the backbone when the chain is drawn straight.
+    const bend = Math.min(0.3, 48 / Math.max(1, Math.hypot(dx, dy)))
+    const controlX = (start.x + end.x) / 2 + dy * bend
+    const controlY = (start.y + end.y) / 2 - dx * bend
+    return <path key={`${a}-${b}`} className="pf-disulfide-link"
+      d={`M ${start.x} ${start.y} Q ${controlX} ${controlY} ${end.x} ${end.y}`} fill="none" />
+  })
+}
+
+function describeDisulfides(bonds: readonly DisulfideBond[]) {
+  return bonds.map(([a, b]) => `. Disulfide bond between cysteines ${a + 1} and ${b + 1}`).join('')
+}
+
 function pointerInSvg(svg: SVGSVGElement, x: number, y: number) {
   const transform = svg.getScreenCTM()
   return transform ? new DOMPoint(x, y).matrixTransform(transform.inverse()) : null
 }
 
-export function ChainViewer({ sequence, positions, solvent, labels, selected, running, canMove, onInspect, onDragStart, onDragEnd, onMove }: Props) {
+export function ChainViewer({ sequence, positions, disulfides, solvent, labels, selected, running, canMove, onInspect, onDragStart, onDragEnd, onMove }: Props) {
   const [camera, setCamera] = useState<Camera | null>(null)
   const [dragging, setDragging] = useState(false)
   const [frozenView, setFrozenView] = useState<View | null>(null)
@@ -226,10 +248,11 @@ export function ChainViewer({ sequence, positions, solvent, labels, selected, ru
         {SOLVENTS[solvent]}
       </span>
       <svg className={`pf-chain ${camera ? 'pf-chain-pannable' : ''} ${dragging ? 'pf-chain-dragging' : ''}`}
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`} ref={svg} role="img" aria-label="Two-dimensional amino acid chain"
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`} ref={svg} role="img" aria-label={`Two-dimensional amino acid chain${describeDisulfides(disulfides)}`}
         onPointerDown={startPointer} onPointerMove={movePointer} onPointerUp={event => finishPointer(event, false)}
         onPointerCancel={event => finishPointer(event, true)} onLostPointerCapture={event => finishPointer(event, true)}>
         <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth="2.2" />
+        <DisulfideLinks bonds={disulfides} points={points} />
         <text x={points[0].x - radius - 9} y={points[0].y - radius - 1} className="pf-terminal">N</text>
         <text x={last.x + radius + 3} y={last.y + radius + 10} className="pf-terminal">C</text>
         {points.map((point, index) => {
@@ -256,37 +279,92 @@ export function ChainViewer({ sequence, positions, solvent, labels, selected, ru
   </div>
 }
 
-export function ComparisonShapes({ baseline, current }: { baseline: ChainFrame | null; current: ChainFrame }) {
+export function ComparisonShapes({ baseline, current, closeUp }: {
+  baseline: ChainFrame | null
+  current: ChainFrame
+  closeUp?: { baselineAction: ReactNode }
+}) {
+  const expanded = Boolean(closeUp)
+  const currentPlot = useRef<HTMLDivElement>(null)
+  const [plotSize, setPlotSize] = useState({ width: WIDTH, height: HEIGHT })
+  const [zoomIndex, setZoomIndex] = useState(0)
+
+  useEffect(() => {
+    const plot = currentPlot.current
+    if (!expanded || !plot) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width > 0 && height > 0) setPlotSize({ width, height })
+    })
+    observer.observe(plot)
+    return () => observer.disconnect()
+  }, [expanded])
+
+  const { width, height } = expanded ? plotSize : { width: WIDTH, height: HEIGHT }
   const currentBounds = bounds(current.positions)
   const savedBounds = baseline ? bounds(baseline.positions) : currentBounds
-  const scale = Math.min(
+  const fitScale = Math.min(
     42,
-    (WIDTH - 70) / Math.max(1, savedBounds.width, currentBounds.width),
-    (HEIGHT - 54) / Math.max(1, savedBounds.height, currentBounds.height),
+    Math.max(1, width - (expanded ? 32 : 70)) / Math.max(1, savedBounds.width, currentBounds.width),
+    Math.max(1, height - (expanded ? 32 : 54)) / Math.max(1, savedBounds.height, currentBounds.height),
   )
+  const scale = fitScale * (expanded ? COMPARISON_ZOOM_LEVELS[zoomIndex] : 1)
+  const differentSequences = baseline && (baseline.title !== current.title || baseline.sequence.length !== current.sequence.length)
 
-  return <div className="pf-comparison-shapes">
-    {([['Baseline', baseline, savedBounds.center], ['Current', current, currentBounds.center]] as const).map(([label, frame, center]) => {
-      const points = frame ? chainPoints(frame.positions, { scale, center }) : []
-      return <figure className="pf-comparison-shape" key={label}>
-        <figcaption>
-          <strong>{label}</strong>
-          {frame ? <>
-            <span className="pf-comparison-energy">{frame.internalEnergy.toFixed(2)}</span>
-            <small>{frame.exposure === null ? 'No nonpolar residues' : `${Math.round(frame.exposure * 100)}% exposed`}</small>
-            {baseline && (baseline.title !== current.title || baseline.sequence.length !== current.sequence.length) &&
-              <small>{frame.title} · {frame.sequence.length} residues</small>}
-            <small>{SOLVENTS[frame.solvent]} · Step {frame.step}</small>
-          </> : <small>Save the current run to compare.</small>}
-        </figcaption>
-        {frame && <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img"
-          aria-label={baseline ? `${label} chain shape at the shared comparison scale` : 'Current chain shape'}>
-          <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth="3" />
+  return <>
+    {expanded && <div className="pf-comparison-zoom" role="group" aria-label="Shared comparison zoom">
+      <button className="btn btn--outline" disabled={zoomIndex === 0} onClick={() => setZoomIndex(zoomIndex - 1)}>Zoom out</button>
+      <button className="btn btn--outline" onClick={() => setZoomIndex(0)}>Fit both</button>
+      <button className="btn btn--outline" disabled={zoomIndex === COMPARISON_ZOOM_LEVELS.length - 1}
+        onClick={() => setZoomIndex(zoomIndex + 1)}>Zoom in</button>
+    </div>}
+    <div className="pf-comparison-shapes">
+      {([['Baseline', baseline, savedBounds.center], ['Current', current, currentBounds.center]] as const).map(([label, frame, center]) => {
+        const points = frame ? chainPoints(frame.positions, { scale, center }, width, height) : []
+        const drawing = frame && <svg viewBox={`0 0 ${width} ${height}`} role="img"
+          aria-label={`${label} chain shape${baseline ? ' at the shared comparison scale' : ''}${describeDisulfides(frame.disulfides)}`}>
+          <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth={expanded ? 1.5 : 3} />
+          <DisulfideLinks bonds={frame.disulfides} points={points} />
           {points.map(({ x, y }, index) =>
             <circle key={index} cx={x} cy={y} r={Math.min(10, scale * 0.4)} className={RESIDUES[frame.sequence[index]].polar ? 'pf-polar' : 'pf-nonpolar'} />,
           )}
-        </svg>}
-      </figure>
-    })}
-  </div>
+        </svg>
+
+        if (closeUp) return <figure className="pf-comparison-shape" key={label}>
+          <figcaption className="pf-comparison-caption">
+            <div>
+              <strong>{label}</strong>
+              {frame && <small>{SOLVENTS[frame.solvent]} · Step {frame.step.toLocaleString()}</small>}
+              {frame && differentSequences && <small>{frame.title} · {frame.sequence.length} residues</small>}
+            </div>
+            {label === 'Baseline' && frame && closeUp.baselineAction}
+          </figcaption>
+          <div className="pf-comparison-plot" ref={label === 'Current' ? currentPlot : undefined}>
+            {drawing ?? <div className="pf-comparison-empty">
+              <p>Save the current shape as a baseline.</p>
+              {closeUp.baselineAction}
+            </div>}
+          </div>
+          {frame && <dl className="pf-comparison-metrics">
+            <div><dt>Internal energy</dt><dd>{frame.internalEnergy.toFixed(2)} <small>model units</small></dd></div>
+            <div><dt>Nonpolar exposure</dt><dd>{frame.exposure === null ? 'No nonpolar residues' : `${Math.round(frame.exposure * 100)}%`}</dd></div>
+          </dl>}
+        </figure>
+
+        return <figure className="pf-comparison-shape" key={label}>
+          <figcaption>
+            <strong>{label}</strong>
+            {frame ? <>
+              <span className="pf-comparison-energy">{frame.internalEnergy.toFixed(2)}</span>
+              <small>{frame.exposure === null ? 'No nonpolar residues' : `${Math.round(frame.exposure * 100)}% exposed`}</small>
+              {differentSequences &&
+                <small>{frame.title} · {frame.sequence.length} residues</small>}
+              <small>{SOLVENTS[frame.solvent]} · Step {frame.step}</small>
+            </> : <small>Save the current run to compare.</small>}
+          </figcaption>
+          {drawing}
+        </figure>
+      })}
+    </div>
+  </>
 }

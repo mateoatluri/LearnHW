@@ -3,7 +3,7 @@ export const RESIDUES = {
   R: { name: 'Arginine', code: 'Arg', polar: true, side: '(CH₂)₃–NH–C(=NH₂⁺)–NH₂', detail: 'The guanidinium group is usually positively charged near neutral pH.' },
   N: { name: 'Asparagine', code: 'Asn', polar: true, side: 'CH₂–C(=O)–NH₂', detail: 'The amide can form hydrogen bonds with water.' },
   D: { name: 'Aspartate', code: 'Asp', polar: true, side: 'CH₂–COO⁻', detail: 'The side-chain carboxylate is usually negatively charged near neutral pH.' },
-  C: { name: 'Cysteine', code: 'Cys', polar: true, side: 'CH₂–SH', detail: 'The thiol can form disulfide bonds under suitable conditions. This model omits those bonds.' },
+  C: { name: 'Cysteine', code: 'Cys', polar: true, side: 'CH₂–SH', detail: 'Two cysteine side chains can form a covalent disulfide bond under suitable conditions.' },
   E: { name: 'Glutamate', code: 'Glu', polar: true, side: '(CH₂)₂–COO⁻', detail: 'The side-chain carboxylate is usually negatively charged near neutral pH.' },
   Q: { name: 'Glutamine', code: 'Gln', polar: true, side: '(CH₂)₂–C(=O)–NH₂', detail: 'The amide can form hydrogen bonds with water.' },
   G: { name: 'Glycine', code: 'Gly', polar: false, side: 'H', detail: 'Its side chain is a hydrogen atom. Its alpha carbon has two hydrogens and is achiral.' },
@@ -33,6 +33,11 @@ export const PRESETS = {
   villin: { title: 'Chicken villin HP36', sequence: DEFAULT_SEQUENCE },
   mixed: { title: 'Mixed side chains', sequence: Array.from('MLSDVFKAETGMTRSAFANLPLWKQQNLKE') as Residue[] },
   blocks: { title: 'Clustered side chains', sequence: Array.from('AVILFWMLAIVDENSEKRQSTAVILFWML') as Residue[] },
+  disulfide: {
+    title: 'Disulfide demo',
+    sequence: Array.from('AVLSCGSTCFKVQN') as Residue[],
+    disulfides: [[4, 8]] as const,
+  },
 }
 export type Preset = keyof typeof PRESETS | 'custom'
 

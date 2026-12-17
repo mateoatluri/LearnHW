@@ -13,7 +13,7 @@ self.addEventListener('message', ({ data }: MessageEvent<WorkerRequest>) => {
   try {
     if (command.type === 'init') {
       epoch = data.epoch
-      experiment = new Experiment(command.sequence, command.solvent, command.seed)
+      experiment = new Experiment(command.sequence, command.solvent, command.seed, command.disulfides)
     } else if (experiment && data.epoch === epoch) {
       switch (command.type) {
         case 'advance': experiment.advance(command.steps, command.until); break

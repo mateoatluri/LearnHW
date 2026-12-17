@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MAX_STEPS } from './experiment'
 import type { Command, Snapshot, WorkerRequest, WorkerResponse } from './experiment'
-import type { Solvent } from './model'
+import type { DisulfideBond, Solvent } from './model'
 import type { Residue } from './residues'
 
 const STEPS_PER_UPDATE = 39
@@ -32,7 +32,7 @@ export function useSimulation(initialSequence: Residue[]) {
     worker.current.postMessage(request)
   }, [])
 
-  const reset = useCallback((sequence: Residue[], solvent: Solvent, freshSeed: boolean) => {
+  const reset = useCallback((sequence: Residue[], solvent: Solvent, freshSeed: boolean, disulfides?: readonly DisulfideBond[]) => {
     ids.current.epoch++
     ids.current.pending = 0
     replayEnd.current = null
@@ -41,7 +41,7 @@ export function useSimulation(initialSequence: Residue[]) {
     setError(null)
     setSnapshot(null)
     if (freshSeed || !seed.current) seed.current = nextSeed()
-    send({ type: 'init', sequence, solvent, seed: seed.current })
+    send({ type: 'init', sequence, solvent, seed: seed.current, disulfides })
   }, [send])
 
   useEffect(() => {

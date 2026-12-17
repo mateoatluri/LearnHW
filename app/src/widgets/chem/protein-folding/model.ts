@@ -4,6 +4,7 @@ import type { Residue } from './residues'
 export type Solvent = 'water' | 'nonpolar'
 export const SOLVENTS: Record<Solvent, string> = { water: 'Water', nonpolar: 'Nonpolar model solvent' }
 export type Point = { x: number; y: number }
+export type DisulfideBond = readonly [first: number, second: number]
 
 export interface ModelState {
   positions: Float64Array
@@ -11,6 +12,7 @@ export interface ModelState {
   random: number
   step: number
   solvent: Solvent
+  disulfides: readonly DisulfideBond[]
 }
 
 export interface Metrics {
@@ -22,15 +24,18 @@ export interface Metrics {
 
 const STEP = 0.018
 const BOND_STIFFNESS = 86
+// Bead-center distance and stiffness in model units.
+const DISULFIDE_LENGTH = 1.35
+const DISULFIDE_STIFFNESS = 16
 const STERIC_STIFFNESS = 95
 const STERIC_RADIUS = 0.84
 const CONTACT_RANGE = 3.2
 const LOCAL_RANGE = 1.48
 
-export function createState(length: number, solvent: Solvent, seed: number): ModelState {
+export function createState(length: number, solvent: Solvent, seed: number, disulfides: readonly DisulfideBond[] = []): ModelState {
   const positions = new Float64Array(length * 2)
   for (let i = 0; i < length; i++) positions[i * 2] = i - (length - 1) / 2
-  return { positions, velocities: new Float64Array(length * 2), random: seed >>> 0 || 1, step: 0, solvent }
+  return { positions, velocities: new Float64Array(length * 2), random: seed >>> 0 || 1, step: 0, solvent, disulfides }
 }
 
 export function cloneState(state: ModelState): ModelState {
@@ -57,6 +62,22 @@ export function evaluate(state: ModelState, polar: readonly boolean[], forces?: 
   forces?.fill(0)
   let internal = 0
   let solvation = 0
+  for (const [first, second] of state.disulfides) {
+    const a = first * 2
+    const b = second * 2
+    const dx = positions[b] - positions[a]
+    const dy = positions[b + 1] - positions[a + 1]
+    const distance = Math.max(Math.hypot(dx, dy), 1e-8)
+    const extension = distance - DISULFIDE_LENGTH
+    internal += harmonic(DISULFIDE_STIFFNESS, extension)
+    if (forces) {
+      const scale = DISULFIDE_STIFFNESS * extension / distance
+      forces[a] += scale * dx
+      forces[a + 1] += scale * dy
+      forces[b] -= scale * dx
+      forces[b + 1] -= scale * dy
+    }
+  }
   const contacts = forces ? null : new Float64Array(polar.length)
   for (let i = 0; i < polar.length; i++) {
     const a = i * 2

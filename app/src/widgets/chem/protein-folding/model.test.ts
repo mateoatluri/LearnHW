@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Experiment } from './experiment'
 import { cloneState, createState, evaluate, integrate, isStable, moveResidue, polarity } from './model'
-import { AMINO_ACIDS, composeSequence, DEFAULT_SEQUENCE, RESIDUES } from './residues'
+import { AMINO_ACIDS, composeSequence, DEFAULT_SEQUENCE, PRESETS, RESIDUES } from './residues'
 import type { Residue } from './residues'
 
 describe('planar folding model', () => {
@@ -23,6 +23,58 @@ describe('planar folding model', () => {
     state.solvent = 'nonpolar'
     expect(evaluate(state, flags).effective).not.toBe(water)
     expect(state.positions).toEqual(coordinates)
+  })
+
+  it('applies the disulfide force beyond the solvent contact range', () => {
+    const { sequence, disulfides } = PRESETS.disulfide
+    const flags = polarity(sequence)
+    const plain = createState(sequence.length, 'water', 17)
+    const linked = createState(sequence.length, 'water', 17, disulfides)
+    const [a, b] = disulfides[0].map(index => index * 2)
+    const forces = new Float64Array(linked.positions.length)
+    const energy = evaluate(linked, flags, forces)
+    const plainForces = new Float64Array(plain.positions.length)
+    const unlinked = evaluate(plain, flags, plainForces)
+    expect(energy.internal).toBeGreaterThan(unlinked.internal)
+    expect(energy.solvent).toBe(unlinked.solvent)
+    expect(forces[a] - plainForces[a]).toBeGreaterThan(0)
+    expect(forces[b] - plainForces[b]).toBeCloseTo(-(forces[a] - plainForces[a]), 10)
+    const up = cloneState(linked)
+    const down = cloneState(linked)
+    up.positions[a] += 0.00001
+    down.positions[a] -= 0.00001
+    expect(forces[a]).toBeCloseTo((evaluate(down, flags).effective - evaluate(up, flags).effective) / 0.00002, 5)
+  })
+
+  it.each(['water', 'nonpolar'] as const)('keeps the disulfide pair close in %s and replays the same trajectory', solvent => {
+    const { sequence, disulfides } = PRESETS.disulfide
+    const [a, b] = disulfides[0].map(index => index * 2)
+    const distance = (p: Float64Array) => Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1])
+    for (const seed of [3, 17, 99]) {
+      const linked = new Experiment(sequence, solvent, seed, disulfides)
+      const plain = new Experiment(sequence, solvent, seed)
+      for (let i = 0; i < 10; i++) {
+        linked.advance(120)
+        plain.advance(120)
+      }
+      const recorded = linked.snapshot()
+      expect(recorded.error).toBeNull()
+      expect(recorded.step).toBe(1200)
+      expect(recorded.disulfides).toEqual(disulfides)
+      expect(plain.snapshot().disulfides).toEqual([])
+      expect(distance(recorded.positions)).toBeLessThan(1.6)
+      expect(linked.snapshot().positions).not.toEqual(plain.snapshot().positions)
+      linked.seek(503)
+      expect(linked.snapshot().disulfides).toEqual(disulfides)
+      for (let i = 0; i < 6; i++) linked.advance(120, recorded.step)
+      expect(linked.snapshot()).toEqual(recorded)
+    }
+  })
+
+  it('rejects disulfides with invalid or already paired endpoints', () => {
+    const { sequence, disulfides } = PRESETS.disulfide
+    expect(() => new Experiment(sequence, 'water', 1, [[0, 4]])).toThrow(/unpaired cysteines/)
+    expect(() => new Experiment(sequence, 'water', 1, [...disulfides, [8, 4]])).toThrow(/unpaired cysteines/)
   })
 
   it.each([10, 30, 36, 100])('stays connected and reduces nonpolar exposure at length %i', length => {
