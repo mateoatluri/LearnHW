@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import type { Dispatch, PointerEvent as ReactPointerEvent, ReactNode, SetStateAction } from 'react'
 import { SOLVENTS } from './model'
 import type { DisulfideBond, Point, Solvent } from './model'
 import { RESIDUES } from './residues'
@@ -9,7 +9,6 @@ const WIDTH = 750
 const HEIGHT = 295
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 6
-const COMPARISON_ZOOM_LEVELS = [1, 1.5, 2, 3, 4]
 
 interface View {
   scale: number
@@ -105,6 +104,60 @@ function pointerInSvg(svg: SVGSVGElement, x: number, y: number) {
   return transform ? new DOMPoint(x, y).matrixTransform(transform.inverse()) : null
 }
 
+function zoomCamera(previous: Camera | null, factor: number, center: Point, baseScale: number, offset = { x: 0, y: 0 }) {
+  const previousZoom = previous?.zoom ?? 1
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, previousZoom * factor))
+  if (zoom === previousZoom) return previous
+  const origin = previous?.center ?? center
+  const shift = (1 / previousZoom - 1 / zoom) / baseScale
+  return { zoom, center: { x: origin.x + offset.x * shift, y: origin.y + offset.y * shift } }
+}
+
+function listenForPointerZoom(target: HTMLElement | SVGSVGElement, zoomAt: (factor: number, x: number, y: number) => void) {
+  function wheel(event: Event) {
+    if (!(event instanceof WheelEvent) || !event.ctrlKey || !event.cancelable) return
+    event.preventDefault()
+    const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? target.clientHeight : 1
+    zoomAt(Math.exp(-event.deltaY * units * 0.008), event.clientX, event.clientY)
+  }
+
+  // Safari reports trackpad pinches as gesture events with a cumulative scale.
+  let previousScale = 1
+  function gestureStart(event: Event) {
+    event.preventDefault()
+    previousScale = 1
+  }
+  function gestureChange(event: Event) {
+    const gesture = event as MouseEvent & { scale: number }
+    if (!Number.isFinite(gesture.scale) || gesture.scale <= 0) return
+    event.preventDefault()
+    zoomAt(gesture.scale / previousScale, gesture.clientX, gesture.clientY)
+    previousScale = gesture.scale
+  }
+
+  target.addEventListener('wheel', wheel, { passive: false })
+  target.addEventListener('gesturestart', gestureStart, { passive: false })
+  target.addEventListener('gesturechange', gestureChange, { passive: false })
+  return () => {
+    target.removeEventListener('wheel', wheel)
+    target.removeEventListener('gesturestart', gestureStart)
+    target.removeEventListener('gesturechange', gestureChange)
+  }
+}
+
+function ViewerZoom({ label, zoom, onZoom, onReset }: {
+  label: string
+  zoom: number
+  onZoom: (factor: number) => void
+  onReset: () => void
+}) {
+  return <div className="pf-zoom" role="group" aria-label={label}>
+    <button type="button" className="btn btn--outline" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => onZoom(1 / 1.5)}>−</button>
+    <button type="button" className="btn btn--outline" aria-label="Reset view" onClick={onReset}>{Math.round(zoom * 100)}%</button>
+    <button type="button" className="btn btn--outline" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => onZoom(1.5)}>+</button>
+  </div>
+}
+
 export function ChainViewer({ sequence, positions, disulfides, solvent, labels, selected, running, canMove, onInspect, onDragStart, onDragEnd, onMove }: Props) {
   const [camera, setCamera] = useState<Camera | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -133,52 +186,15 @@ export function ChainViewer({ sequence, positions, disulfides, solvent, labels, 
     const listenerTarget = frame.current
     if (!node || !listenerTarget) return
 
-    function zoomAt(factor: number, x: number, y: number) {
-      if (drag.current || !node) return
+    return listenForPointerZoom(listenerTarget, (factor, x, y) => {
+      if (drag.current) return
       const anchor = pointerInSvg(node, x, y)
       if (!anchor) return
-      setCamera(previous => {
-        const previousZoom = previous?.zoom ?? 1
-        const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, previousZoom * factor))
-        if (previousZoom === nextZoom) return previous
-        const origin = previous?.center ?? fitCenter.current
-        const shift = (1 / previousZoom - 1 / nextZoom) / baseScale
-        return {
-          zoom: nextZoom,
-          center: { x: origin.x + (anchor.x - WIDTH / 2) * shift, y: origin.y + (anchor.y - HEIGHT / 2) * shift },
-        }
-      })
-    }
-
-    function wheel(event: WheelEvent) {
-      if (!event.ctrlKey || !event.cancelable) return
-      event.preventDefault()
-      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? HEIGHT : 1
-      zoomAt(Math.exp(-event.deltaY * units * 0.008), event.clientX, event.clientY)
-    }
-
-    // Safari reports trackpad pinches as gesture events with a cumulative scale.
-    let previousScale = 1
-    function gestureStart(event: Event) {
-      event.preventDefault()
-      previousScale = 1
-    }
-    function gestureChange(event: Event) {
-      const gesture = event as MouseEvent & { scale: number }
-      if (!Number.isFinite(gesture.scale) || gesture.scale <= 0) return
-      event.preventDefault()
-      zoomAt(gesture.scale / previousScale, gesture.clientX, gesture.clientY)
-      previousScale = gesture.scale
-    }
-
-    listenerTarget.addEventListener('wheel', wheel, { passive: false })
-    listenerTarget.addEventListener('gesturestart', gestureStart, { passive: false })
-    listenerTarget.addEventListener('gesturechange', gestureChange, { passive: false })
-    return () => {
-      listenerTarget.removeEventListener('wheel', wheel)
-      listenerTarget.removeEventListener('gesturestart', gestureStart)
-      listenerTarget.removeEventListener('gesturechange', gestureChange)
-    }
+      setCamera(previous => zoomCamera(previous, factor, fitCenter.current, baseScale, {
+        x: anchor.x - WIDTH / 2,
+        y: anchor.y - HEIGHT / 2,
+      }))
+    })
   }, [baseScale])
 
   function startPointer(event: ReactPointerEvent<SVGSVGElement>) {
@@ -235,10 +251,7 @@ export function ChainViewer({ sequence, positions, disulfides, solvent, labels, 
   }
 
   function adjustZoom(factor: number) {
-    setCamera(previous => ({
-      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (previous?.zoom ?? 1) * factor)),
-      center: previous?.center ?? center,
-    }))
+    setCamera(previous => zoomCamera(previous, factor, center, baseScale))
   }
 
   return <div className="pf-viewer">
@@ -268,15 +281,99 @@ export function ChainViewer({ sequence, positions, disulfides, solvent, labels, 
           </g>
         })}
       </svg>
-      <div className="pf-zoom" role="group" aria-label="Viewer zoom">
-        <button type="button" className="btn btn--outline" aria-label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => adjustZoom(1 / 1.5)}>−</button>
-        <button type="button" className="btn btn--outline" aria-label="Reset view" onClick={() => setCamera(null)}>{Math.round(zoom * 100)}%</button>
-        <button type="button" className="btn btn--outline" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => adjustZoom(1.5)}>+</button>
-      </div>
+      <ViewerZoom label="Viewer zoom" zoom={zoom} onZoom={adjustZoom} onReset={() => setCamera(null)} />
     </div>
     {camera && <small className="pf-secondary pf-pan-hint">Drag the background to pan. Select the zoom percentage to reset the view.</small>}
     {labels && !showBeadText && <small className="pf-secondary pf-pan-hint">Zoom in for three-letter codes.</small>}
   </div>
+}
+
+function ComparisonChain({ frame, points, scale, closeUp = false }: {
+  frame: ChainFrame; points: Point[]; scale: number; closeUp?: boolean
+}) {
+  return <>
+    <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth={closeUp ? 1.5 : 3} />
+    <DisulfideLinks bonds={frame.disulfides} points={points} />
+    {points.map(({ x, y }, index) =>
+      <circle key={index} cx={x} cy={y} r={Math.min(10, scale * 0.4)} className={RESIDUES[frame.sequence[index]].polar ? 'pf-polar' : 'pf-nonpolar'} />,
+    )}
+  </>
+}
+
+function ComparisonPlot({ label, frame, width, height, fit, camera, setCamera, sharedFit }: {
+  label: string
+  frame: ChainFrame
+  width: number
+  height: number
+  fit: View
+  camera: Camera | null
+  setCamera: Dispatch<SetStateAction<Camera | null>>
+  sharedFit: boolean
+}) {
+  const svg = useRef<SVGSVGElement>(null)
+  const drag = useRef<{ id: number; start: Point; view: View; zoom: number } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const fitRef = useRef(fit)
+  const zoom = camera?.zoom ?? 1
+  const view = { center: camera?.center ?? fit.center, scale: fit.scale * zoom }
+
+  useEffect(() => {
+    fitRef.current = fit
+  }, [fit])
+
+  useEffect(() => {
+    const node = svg.current
+    if (!node) return
+    return listenForPointerZoom(node, (factor, x, y) => {
+      if (drag.current) return
+      const anchor = pointerInSvg(node, x, y)
+      if (!anchor) return
+      setCamera(previous => zoomCamera(previous, factor, fitRef.current.center, fitRef.current.scale, {
+        x: anchor.x - width / 2,
+        y: anchor.y - height / 2,
+      }))
+    })
+  }, [width, height, setCamera])
+
+  function startPointer(event: ReactPointerEvent<SVGSVGElement>) {
+    if (event.button !== 0 || drag.current || (event.pointerType === 'touch' && !camera)) return
+    const start = pointerInSvg(event.currentTarget, event.clientX, event.clientY)
+    if (!start) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    drag.current = { id: event.pointerId, start, view, zoom }
+    setDragging(true)
+  }
+
+  function movePointer(event: ReactPointerEvent<SVGSVGElement>) {
+    const active = drag.current
+    if (!active || event.pointerId !== active.id) return
+    const point = pointerInSvg(event.currentTarget, event.clientX, event.clientY)
+    if (!point) return
+    const { center, scale } = active.view
+    setCamera({ zoom: active.zoom, center: {
+      x: center.x - (point.x - active.start.x) / scale,
+      y: center.y - (point.y - active.start.y) / scale,
+    } })
+  }
+
+  function finishPointer(event: ReactPointerEvent<SVGSVGElement>) {
+    if (drag.current?.id !== event.pointerId) return
+    drag.current = null
+    setDragging(false)
+  }
+
+  return <>
+    <svg ref={svg} className={`pf-comparison-drawing${camera ? ' pf-chain-pannable' : ''}${dragging ? ' pf-chain-dragging' : ''}`}
+      viewBox={`0 0 ${width} ${height}`} role="img"
+      aria-label={`${label} chain shape${sharedFit ? ' at the shared comparison scale' : ''}${describeDisulfides(frame.disulfides)}`}
+      onPointerDown={startPointer} onPointerMove={movePointer} onPointerUp={finishPointer}
+      onPointerCancel={finishPointer} onLostPointerCapture={finishPointer}>
+      <ComparisonChain frame={frame} points={chainPoints(frame.positions, view, width, height)} scale={view.scale} closeUp />
+    </svg>
+    <ViewerZoom label={`${label} zoom`} zoom={zoom}
+      onZoom={factor => setCamera(previous => zoomCamera(previous, factor, fit.center, fit.scale))} onReset={() => setCamera(null)} />
+  </>
 }
 
 export function ComparisonShapes({ baseline, current, closeUp }: {
@@ -287,7 +384,8 @@ export function ComparisonShapes({ baseline, current, closeUp }: {
   const expanded = Boolean(closeUp)
   const currentPlot = useRef<HTMLDivElement>(null)
   const [plotSize, setPlotSize] = useState({ width: WIDTH, height: HEIGHT })
-  const [zoomIndex, setZoomIndex] = useState(0)
+  const [baselineCamera, setBaselineCamera] = useState<Camera | null>(null)
+  const [currentCamera, setCurrentCamera] = useState<Camera | null>(null)
 
   useEffect(() => {
     const plot = currentPlot.current
@@ -306,29 +404,21 @@ export function ComparisonShapes({ baseline, current, closeUp }: {
   const fitScale = Math.min(
     42,
     Math.max(1, width - (expanded ? 32 : 70)) / Math.max(1, savedBounds.width, currentBounds.width),
-    Math.max(1, height - (expanded ? 32 : 54)) / Math.max(1, savedBounds.height, currentBounds.height),
+    Math.max(1, height - (expanded ? 96 : 54)) / Math.max(1, savedBounds.height, currentBounds.height),
   )
-  const scale = fitScale * (expanded ? COMPARISON_ZOOM_LEVELS[zoomIndex] : 1)
   const differentSequences = baseline && (baseline.title !== current.title || baseline.sequence.length !== current.sequence.length)
 
   return <>
-    {expanded && <div className="pf-comparison-zoom" role="group" aria-label="Shared comparison zoom">
-      <button className="btn btn--outline" disabled={zoomIndex === 0} onClick={() => setZoomIndex(zoomIndex - 1)}>Zoom out</button>
-      <button className="btn btn--outline" onClick={() => setZoomIndex(0)}>Fit both</button>
-      <button className="btn btn--outline" disabled={zoomIndex === COMPARISON_ZOOM_LEVELS.length - 1}
-        onClick={() => setZoomIndex(zoomIndex + 1)}>Zoom in</button>
+    {expanded && <div className="pf-comparison-zoom">
+      <button className="btn btn--outline" onClick={() => {
+        setBaselineCamera(null)
+        setCurrentCamera(null)
+      }}>Fit both</button>
+      <small className="pf-secondary">Zoom in, then drag to pan.</small>
     </div>}
     <div className="pf-comparison-shapes">
       {([['Baseline', baseline, savedBounds.center], ['Current', current, currentBounds.center]] as const).map(([label, frame, center]) => {
-        const points = frame ? chainPoints(frame.positions, { scale, center }, width, height) : []
-        const drawing = frame && <svg viewBox={`0 0 ${width} ${height}`} role="img"
-          aria-label={`${label} chain shape${baseline ? ' at the shared comparison scale' : ''}${describeDisulfides(frame.disulfides)}`}>
-          <polyline points={bondLine(points)} fill="none" stroke="var(--hw-secondary-black)" strokeWidth={expanded ? 1.5 : 3} />
-          <DisulfideLinks bonds={frame.disulfides} points={points} />
-          {points.map(({ x, y }, index) =>
-            <circle key={index} cx={x} cy={y} r={Math.min(10, scale * 0.4)} className={RESIDUES[frame.sequence[index]].polar ? 'pf-polar' : 'pf-nonpolar'} />,
-          )}
-        </svg>
+        const fit = { scale: fitScale, center }
 
         if (closeUp) return <figure className="pf-comparison-shape" key={label}>
           <figcaption className="pf-comparison-caption">
@@ -340,7 +430,10 @@ export function ComparisonShapes({ baseline, current, closeUp }: {
             {label === 'Baseline' && frame && closeUp.baselineAction}
           </figcaption>
           <div className="pf-comparison-plot" ref={label === 'Current' ? currentPlot : undefined}>
-            {drawing ?? <div className="pf-comparison-empty">
+            {frame ? <ComparisonPlot label={label} frame={frame} width={width} height={height} fit={fit}
+              camera={label === 'Baseline' ? baselineCamera : currentCamera}
+              setCamera={label === 'Baseline' ? setBaselineCamera : setCurrentCamera}
+              sharedFit={Boolean(baseline) && !baselineCamera && !currentCamera} /> : <div className="pf-comparison-empty">
               <p>Save the current shape as a baseline.</p>
               {closeUp.baselineAction}
             </div>}
@@ -362,7 +455,10 @@ export function ComparisonShapes({ baseline, current, closeUp }: {
               <small>{SOLVENTS[frame.solvent]} · Step {frame.step}</small>
             </> : <small>Save the current run to compare.</small>}
           </figcaption>
-          {drawing}
+          {frame && <svg viewBox={`0 0 ${width} ${height}`} role="img"
+            aria-label={`${label} chain shape${baseline ? ' at the shared comparison scale' : ''}${describeDisulfides(frame.disulfides)}`}>
+            <ComparisonChain frame={frame} points={chainPoints(frame.positions, fit, width, height)} scale={fitScale} />
+          </svg>}
         </figure>
       })}
     </div>

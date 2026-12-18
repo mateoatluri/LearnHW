@@ -273,7 +273,7 @@
 .pf-comparison-shape svg { display: block; width: 100%; height: clamp(2rem, calc(100dvh - 34rem), 4.75rem); }
 .pf-comparison-expanded .pf-results .pf-section-head { flex-wrap: nowrap; }
 .pf-comparison-expanded .pf-comparison-actions { flex: none; }
-.pf-comparison-zoom { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .65rem; }
+.pf-comparison-zoom { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .6rem; margin-top: .65rem; }
 .pf-comparison-expanded .pf-comparison-shapes {
   flex: 1;
   grid-template-rows: auto minmax(12rem, 1fr) auto;
@@ -299,6 +299,9 @@
   background: var(--hw-secondary-khaki-20);
 }
 .pf-comparison-expanded .pf-comparison-plot svg { position: absolute; inset: 0; height: 100%; }
+.pf-comparison-drawing { cursor: grab; user-select: none; }
+.pf-comparison-drawing.pf-chain-dragging { cursor: grabbing; }
+.pf-comparison-plot .pf-zoom { position: absolute; margin: 0; }
 .pf-comparison-empty { padding: .65rem; text-align: center; }
 .pf-comparison-empty p { margin: 0 0 .5rem; font-size: .875rem; }
 .pf-comparison-metrics { margin: 0; font-size: .875rem; }
